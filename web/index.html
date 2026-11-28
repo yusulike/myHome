@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>myHome 리모컨 — Shield · Nest · PC</title>
+  <style>
+    :root {
+      --bg: #0b0e12;
+      --surface: #121720;
+      --surface-2: #19202b;
+      --surface-3: #222b3a;
+      --border: #263142;
+      --border-strong: #37465d;
+      --text: #eef2f7;
+      --text-2: #9aa7b8;
+      --text-3: #6c7a8e;
+
+      --shield: #76b900;
+      --shield-hover: #88d100;
+      --shield-soft: rgba(118, 185, 0, 0.14);
+      --shield-ink: #0a1203;
+
+      --nest: #4c8bf5;
+      --nest-hover: #679ef7;
+      --nest-soft: rgba(76, 139, 245, 0.15);
+
+      --pc: #a855f7;
+      --pc-hover: #c084fc;
+      --pc-soft: rgba(168, 85, 247, 0.16);
+
+      --danger: #f05d5e;
+      --danger-soft: rgba(240, 93, 94, 0.14);
+      --warn: #e3a835;
+      --warn-soft: rgba(227, 168, 53, 0.15);
+
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+      --t: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    * { box-sizing: border-box; }
+    ::selection { background: rgba(118, 185, 0, 0.28); color: var(--text); }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    svg.ico {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    svg.ico-lg { width: 20px; height: 20px; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 14, 18, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--shield);
+    }
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-3);
+    }
+    .pill.online .dot { background: var(--shield); }
+    .pill.nest-online .dot { background: var(--nest); }
+    .pill.pc-online .dot { background: var(--pc); }
+    .pill.warn .dot { background: var(--warn); }
+    .pill.offline .dot { background: var(--danger); }
+    .pill strong { color: var(--text); font-weight: 600; }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .view-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .view-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+    .view-switch button:hover { color: var(--text); background: transparent; }
+    .view-switch button.active {
+      background: var(--surface-3);
+      color: var(--text);
+    }
+
+    /* Main Workspace */
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 20px 48px;
+      display: grid;
+      grid-template-columns: 332px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    /* View filtering */
+    .shell[data-view="shield"] .nest-panel,
+    .shell[data-view="shield"] .pc-panel { display: none; }
+    .shell[data-view="nest"] .shield-pad,
+    .shell[data-view="nest"] .shield-panel,
+    .shell[data-view="nest"] .pc-panel { display: none; }
+    .shell[data-view="nest"] { grid-template-columns: minmax(0, 1fr); max-width: 780px; }
+    .shell[data-view="pc"] .shield-pad,
+    .shell[data-view="pc"] .shield-panel,
+    .shell[data-view="pc"] .nest-panel { display: none; }
+    .shell[data-view="pc"] { grid-template-columns: minmax(0, 1fr); max-width: 780px; }
+
+    @media (max-width: 880px) {
+      .shell {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 14px 14px 40px;
+        gap: 14px;
+      }
+      .topbar-inner { padding: 10px 14px; }
+    }
+
+    /* Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .panel-title .tag-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+    }
+    .tag-shield { background: var(--shield); }
+    .tag-nest { background: var(--nest); }
+    .tag-pc { background: var(--pc); }
+
+    .badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+    }
+    .badge.online { background: var(--shield-soft); color: var(--shield); border-color: rgba(118, 185, 0, 0.3); }
+    .badge.nest-on { background: var(--nest-soft); color: var(--nest); border-color: rgba(76, 139, 245, 0.35); }
+    .badge.pc-on { background: var(--pc-soft); color: var(--pc); border-color: rgba(168, 85, 247, 0.35); }
+    .btn-pc { background: var(--pc); color: #fff; border-color: transparent; }
+    .btn-pc:hover { background: var(--pc-hover); border-color: transparent; }
+    .badge.unauth { background: var(--warn-soft); color: var(--warn); border-color: rgba(227, 168, 53, 0.35); }
+    .badge.offline { background: var(--danger-soft); color: var(--danger); border-color: rgba(240, 93, 94, 0.35); }
+
+    /* Controls */
+    button {
+      font-family: inherit;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background var(--t), border-color var(--t), transform 80ms ease, color var(--t);
+      user-select: none;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--surface-3); border-color: var(--border-strong); }
+    button:active { transform: scale(0.97); }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--nest);
+      outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.btn-shield {
+      background: var(--shield);
+      color: var(--shield-ink);
+      border-color: var(--shield);
+    }
+    button.btn-shield:hover { background: var(--shield-hover); border-color: var(--shield-hover); }
+
+    button.btn-nest {
+      background: var(--nest);
+      color: #fff;
+      border-color: var(--nest);
+    }
+    button.btn-nest:hover { background: var(--nest-hover); border-color: var(--nest-hover); }
+
+    button.btn-danger {
+      color: var(--danger);
+      border-color: rgba(240, 93, 94, 0.32);
+    }
+    button.btn-danger:hover {
+      background: var(--danger-soft);
+      border-color: rgba(240, 93, 94, 0.55);
+    }
+    button.btn-icon {
+      padding: 7px 9px;
+      color: var(--text-2);
+    }
+    button.btn-icon:hover { color: var(--text); }
+
+    input[type="text"], select, textarea {
+      font-family: inherit;
+      background: #0d1118;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13px;
+      transition: border-color var(--t);
+    }
+    input[type="text"]::placeholder,
+    textarea::placeholder { color: var(--text-3); }
+    input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--border-strong); }
+    input[type="text"] { flex: 1; min-width: 0; }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 70px;
+      margin-bottom: 10px;
+    }
+
+    .row { display: grid; gap: 8px; }
+    .row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .input-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .input-row:last-child { margin-bottom: 0; }
+
+    .label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin: 16px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .label:first-child { margin-top: 0; }
+
+    /* Tactile Circular D-Pad */
+    .dpad-wrap {
+      display: grid;
+      place-items: center;
+      margin: 18px 0;
+    }
+    .dpad-ring {
+      position: relative;
+      width: 204px;
+      height: 204px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 35%, #202938 0%, #141a24 72%);
+      border: 1px solid var(--border-strong);
+      box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.04), 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+    .dpad-dir {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      padding: 0;
+    }
+    .dpad-dir:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+    .dpad-dir.up { top: 8px; left: 50%; transform: translateX(-50%); }
+    .dpad-dir.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+    .dpad-dir.left { left: 8px; top: 50%; transform: translateY(-50%); }
+    .dpad-dir.right { right: 8px; top: 50%; transform: translateY(-50%); }
+    .dpad-dir.up:active { transform: translateX(-50%) scale(0.92); }
+    .dpad-dir.down:active { transform: translateX(-50%) scale(0.92); }
+    .dpad-dir.left:active { transform: translateY(-50%) scale(0.92); }
+    .dpad-dir.right:active { transform: translateY(-50%) scale(0.92); }
+
+    .dpad-ok {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: var(--shield);
+      color: var(--shield-ink);
+      border: 3px solid #121720;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      box-shadow: 0 6px 18px rgba(118, 185, 0, 0.25);
+    }
+    .dpad-ok:hover { background: var(--shield-hover); border-color: #121720; }
+    .dpad-ok:active { transform: translate(-50%, -50%) scale(0.94); }
+
+    .pad-group { margin-top: 12px; }
+    .pad-group button { padding: 10px 8px; }
+
+    .kbd-hint {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-3);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    kbd {
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-2);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+    }
+
+    /* Sub Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      color: var(--text-2);
+      padding: 8px 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: -1px;
+    }
+    .tab-btn:hover { color: var(--text); background: transparent; }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--shield); }
+    .nest-panel .tab-btn.active { border-bottom-color: var(--nest); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Info Strip */
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 560px) {
+      .info-strip { grid-template-columns: 1fr; }
+    }
+    .info-cell { min-width: 0; }
+    .info-k { font-size: 11px; color: var(--text-3); display: block; }
+    .info-v {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    /* App Grid */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .apps-grid button {
+      padding: 10px 10px;
+      font-size: 12.5px;
+      justify-content: center;
+    }
+
+    /* Volume Bar */
+    .nest-quick {
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .vol-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--nest);
+      cursor: pointer;
+      height: 5px;
+    }
+    .vol-num {
+      min-width: 38px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    /* Chips */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip-row button {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      color: var(--text-2);
+    }
+    .chip-row button:hover { color: var(--text); }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: #0d1118;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: border-color var(--t), background var(--t);
+    }
+    .dropzone.dragover {
+      border-color: var(--nest);
+      background: var(--nest-soft);
+    }
+    .dropzone input[type="file"] {
+      font-size: 12px;
+      color: var(--text-2);
+      max-width: 100%;
+    }
+
+    /* Screenshot */
+    .screen-box {
+      margin-top: 12px;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      min-height: 120px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--text-3);
+      font-size: 12.5px;
+    }
+    .screen-preview {
+      width: 100%;
+      display: none;
+    }
+
+    .error-note {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--warn);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: var(--surface-3);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      z-index: 100;
+      max-width: calc(100vw - 32px);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--shield); flex-shrink: 0; }
+    .toast.err .toast-dot { background: var(--danger); }
+    .toast.info .toast-dot { background: var(--nest); }
+  </style>
+</head>
+<body>
+  <!-- Sticky Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+        </span>
+        <span>myHome</span>
+      </div>
+
+      <div class="status-pills">
+        <div id="topShieldPill" class="pill">
+          <span class="dot"></span>
+          <span>Shield</span>
+          <strong id="topShieldState">확인 중</strong>
+        </div>
+        <div id="topNestPill" class="pill">
+          <span class="dot"></span>
+          <span>Nest</span>
+          <strong id="topNestState">확인 중</strong>
+        </div>
+        <div id="topPcPill" class="pill">
+          <span class="dot"></span>
+          <span>PC</span>
+          <strong id="topPcState">확인 중</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="view-switch" role="tablist" aria-label="보기 전환">
+          <button id="viewAll" class="active" onclick="setView('all')">전체</button>
+          <button id="viewShield" onclick="setView('shield')">Shield</button>
+          <button id="viewNest" onclick="setView('nest')">Nest</button>
+          <button id="viewPc" onclick="setView('pc')">PC</button>
+        </div>
+        <button class="btn-icon" title="전체 상태 새로고침" onclick="refreshAll()">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="shell" class="shell" data-view="all">
+    <!-- Left: Shield Physical Remote Pad -->
+    <section class="panel shield-pad">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="tag-dot tag-shield"></span>
+          <span>SHIELD 리모컨</span>
+        </div>
+        <span id="statusBadge" class="badge">확인 중</span>
+      </div>
+
+      <div class="row row-3">
+        <button class="btn-danger" onclick="sendKey('power')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+          전원
+        </button>
+        <button onclick="sendKey('wake')">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          켜기
+        </button>
+        <button onclick="sendKey('sleep')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          절전
+        </button>
+      </div>
+
+      <!-- Circular D-Pad -->
+      <div class="dpad-wrap">
+        <div class="dpad-ring">
+          <button class="dpad-dir up" aria-label="위" onclick="sendKey('up')">
+            <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></svg>
+          </button>
+          <button class="dpad-dir right" aria-label="오른쪽" onclick="sendKey('right')">
+            <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button class="dpad-dir down" aria-label="아래" onclick="sendKey('down')">
+            <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <button class="dpad-dir left" aria-label="왼쪽" onclick="sendKey('left')">
+            <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="dpad-ok" onclick="sendKey('ok')">OK</button>
+        </div>
+      </div>
+
+      <div class="row row-3 pad-group">
+        <button onclick="sendKey('back')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          뒤로
+        </button>
+        <button onclick="sendKey('home')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          홈
+        </button>
+        <button onclick="sendKey('menu')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          메뉴
+        </button>
+      </div>
+
+      <div class="row row-3 pad-group">
+        <button aria-label="이전" onclick="sendKey('prev')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 20L9 12l10-8v16z"/><path d="M5 19V5"/></svg>
+        </button>
+        <button aria-label="재생/일시정지" onclick="sendKey('playpause')">
+          <svg class="ico" viewBox="0 0 24 24"><polygon points="6 4 14 12 6 20 6 4"/><path d="M17 5v14"/></svg>
+        </button>
+        <button aria-label="다음" onclick="sendKey('next')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg>
+        </button>
+      </div>
+
+      <div class="row row-3 pad-group">
+        <button onclick="sendKey('voldown')">
+          <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 12h4"/></svg>
+          -
+        </button>
+        <button onclick="sendKey('mute')">
+          <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M23 9l-6 6M17 9l6 6"/></svg>
+          음소거
+        </button>
+        <button onclick="sendKey('volup')">
+          <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M17.5 9.5v5M15 12h5"/></svg>
+          +
+        </button>
+      </div>
+
+      <div class="kbd-hint">
+        <span><kbd>↑↓←→</kbd> 이동</span>
+        <span><kbd>Enter</kbd> OK</span>
+        <span><kbd>Esc</kbd> 뒤로</span>
+        <span><kbd>H</kbd> 홈</span>
+        <span><kbd>Space</kbd> 재생</span>
+        <span><kbd>+</kbd><kbd>-</kbd> 볼륨</span>
+      </div>
+    </section>
+
+    <!-- Right Column: Shield Tools + Nest Hub Console -->
+    <div class="right-col">
+      <!-- Shield Workspace Panel -->
+      <section class="panel shield-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="tag-dot tag-shield"></span>
+            <span>Shield 앱 · 개발 도구</span>
+          </div>
+          <span id="shieldTransportText" class="badge">확인 중</span>
+        </div>
+
+        <div class="info-strip">
+          <div class="info-cell">
+            <span class="info-k">현재 앱</span>
+            <span id="infoApp" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">전원 상태</span>
+            <span id="infoPower" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">ADB / 기기</span>
+            <span id="infoAdb" class="info-v">-</span>
+          </div>
+        </div>
+        <div id="shieldErrNote" class="error-note" style="display:none"></div>
+
+        <div class="tabs" data-tabgroup="shield">
+          <button class="tab-btn active" onclick="switchTab('shield', 'apps', this)">앱 · 텍스트</button>
+          <button class="tab-btn" onclick="switchTab('shield', 'screen', this)">화면 캡처</button>
+          <button class="tab-btn" onclick="switchTab('shield', 'conn', this)">연결 · Remote v2</button>
+        </div>
+
+        <!-- Shield Tab 1: Apps & Text -->
+        <div id="tab-shield-apps" class="tab-pane active">
+          <div id="appsGrid" class="apps-grid"></div>
+
+          <div class="label">텍스트 입력 (검색창 등에 전송)</div>
+          <div class="input-row">
+            <input id="textInput" type="text" placeholder="영문/숫자 입력 후 Enter..." onkeydown="if(event.key==='Enter') sendText()" />
+            <button onclick="sendText()">전송</button>
+            <button title="지우기" onclick="sendKey('del')">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>
+            </button>
+          </div>
+
+          <div class="label">직접 패키지 실행</div>
+          <div class="input-row">
+            <input id="pkgInput" type="text" placeholder="예: com.google.android.youtube.tv" onkeydown="if(event.key==='Enter') launchCustomPkg()" />
+            <button onclick="launchCustomPkg()">실행</button>
+          </div>
+        </div>
+
+        <!-- Shield Tab 2: Screenshot -->
+        <div id="tab-shield-screen" class="tab-pane">
+          <div class="row row-2">
+            <button class="btn-shield" onclick="takeScreenshot()">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              현재 화면 캡처
+            </button>
+            <button onclick="hideScreenshot()">미리보기 지우기</button>
+          </div>
+          <div class="screen-box">
+            <span id="screenEmpty">버튼을 누르면 ADB로 현재 TV 화면을 캡처합니다.</span>
+            <img id="screenPreview" class="screen-preview" alt="Shield Screenshot" />
+          </div>
+        </div>
+
+        <!-- Shield Tab 3: Connection & Remote v2 Pairing -->
+        <div id="tab-shield-conn" class="tab-pane">
+          <div class="label">Shield IP & ADB 연결 (개발 기능)</div>
+          <div class="input-row">
+            <input id="hostInput" type="text" placeholder="192.168.0.9" />
+            <button onclick="connectShield()">ADB 연결</button>
+            <button onclick="refreshStatus()">새로고침</button>
+          </div>
+
+          <div class="label">Android TV Remote v2 페어링 (고속 키 입력)</div>
+          <div class="input-row">
+            <button class="btn-shield" onclick="startAtvPair()">페어링 시작 (TV에 PIN 표시)</button>
+            <button onclick="connectAtv()">v2 재연결</button>
+          </div>
+          <div class="input-row">
+            <input id="atvPinInput" type="text" placeholder="TV 화면 6자리 PIN (예: A1B2C3)" maxlength="8" onkeydown="if(event.key==='Enter') finishAtvPair()" />
+            <button onclick="finishAtvPair()">PIN 확인</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Google Nest Hub Panel -->
+      <section class="panel nest-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="tag-dot tag-nest"></span>
+            <span>Google Nest Hub</span>
+          </div>
+          <span id="nestBadge" class="badge">확인 중</span>
+        </div>
+
+        <!-- Always-ready Nest Volume & Media Bar -->
+        <div class="nest-quick">
+          <div class="vol-row">
+            <svg class="ico" viewBox="0 0 24 24" style="color:var(--text-2)"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <input id="nestVolSlider" type="range" min="0" max="100" value="40"
+              oninput="document.getElementById('nestVolVal').textContent = this.value + '%'"
+              onchange="setNestVolume(this.value)" />
+            <span id="nestVolVal" class="vol-num">-</span>
+            <button id="nestMuteBtn" class="btn-icon" title="음소거" onclick="nestVolumeAction('toggle_mute')">
+              <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M23 9l-6 6M17 9l6 6"/></svg>
+            </button>
+          </div>
+
+          <div class="row row-4">
+            <button onclick="nestMedia('play')">
+              <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              재생
+            </button>
+            <button onclick="nestMedia('pause')">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              일시정지
+            </button>
+            <button onclick="nestMedia('stop')">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg>
+              정지
+            </button>
+            <button class="btn-danger" onclick="nestMedia('quit')">대기화면</button>
+          </div>
+        </div>
+
+        <div class="info-strip">
+          <div class="info-cell">
+            <span class="info-k">기기</span>
+            <span id="nestInfoDevice" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">실행 앱 · 상태</span>
+            <span id="nestInfoApp" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">재생 중</span>
+            <span id="nestInfoMedia" class="info-v">-</span>
+          </div>
+        </div>
+        <div id="nestErrNote" class="error-note" style="display:none"></div>
+
+        <div class="tabs" data-tabgroup="nest">
+          <button class="tab-btn active" onclick="switchTab('nest', 'tts', this)">음성 방송 (TTS)</button>
+          <button class="tab-btn" onclick="switchTab('nest', 'board', this)">액정 알림판</button>
+          <button class="tab-btn" onclick="switchTab('nest', 'web', this)">웹 · YouTube</button>
+          <button class="tab-btn" onclick="switchTab('nest', 'media', this)">미디어 · 연결</button>
+        </div>
+
+        <!-- Nest Tab 1: TTS -->
+        <div id="tab-nest-tts" class="tab-pane active">
+          <div class="input-row">
+            <select id="nestTtsLang" aria-label="언어">
+              <option value="ko" selected>한국어</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+            </select>
+            <input id="nestTtsInput" type="text" placeholder="Nest에서 읽어줄 문장 입력..." onkeydown="if(event.key==='Enter') sendNestTts()" />
+            <button class="btn-nest" onclick="sendNestTts()">말하기</button>
+          </div>
+          <div class="chip-row">
+            <button onclick="quickTts('식사 준비됐어요')">식사 준비됐어요</button>
+            <button onclick="quickTts('잠시만 기다려 주세요')">잠시만 기다려 주세요</button>
+            <button onclick="quickTts('테스트 방송입니다')">테스트 방송</button>
+          </div>
+        </div>
+
+        <!-- Nest Tab 2: Display Board -->
+        <div id="tab-nest-board" class="tab-pane">
+          <div class="input-row">
+            <input id="nestBoardTitle" type="text" value="알림" placeholder="제목 (예: 알림, 메모)" />
+            <select id="nestBoardTheme" aria-label="테마">
+              <option value="dark" selected>다크</option>
+              <option value="warm">따뜻함</option>
+              <option value="alert">강조/경고</option>
+            </select>
+          </div>
+          <textarea id="nestBoardMsg" placeholder="Nest Hub 액정에 크게 띄울 문구 입력..."></textarea>
+          <div class="row row-2">
+            <button class="btn-nest" onclick="showNestBoard()">액정에 띄우기</button>
+            <button onclick="nestMedia('quit')">대기화면으로 복귀</button>
+          </div>
+          <div class="chip-row">
+            <button onclick="quickBoard('회의 중', '지금 회의 중입니다', 'warm')">회의 중</button>
+            <button onclick="quickBoard('식사', '식사 준비됐어요', 'dark')">식사 준비</button>
+            <button onclick="quickBoard('알림', '잠시 외출 중입니다', 'alert')">외출 중</button>
+          </div>
+        </div>
+
+        <!-- Nest Tab 3: Web & YouTube -->
+        <div id="tab-nest-web" class="tab-pane">
+          <div class="label">웹 페이지 띄우기 (DashCast)</div>
+          <div class="input-row">
+            <input id="nestWebUrl" type="text" placeholder="https://example.com" onkeydown="if(event.key==='Enter') castNestWeb()" />
+            <button class="btn-nest" onclick="castNestWeb()">띄우기</button>
+          </div>
+
+          <div class="label">YouTube 영상 재생</div>
+          <div class="input-row">
+            <input id="nestYtInput" type="text" placeholder="YouTube URL 또는 영상 ID (예: dQw4w9WgXcQ)" onkeydown="if(event.key==='Enter') playNestYoutube()" />
+            <button class="btn-danger" onclick="playNestYoutube()">YouTube 재생</button>
+          </div>
+        </div>
+
+        <!-- Nest Tab 4: Media Upload & Connection -->
+        <div id="tab-nest-media" class="tab-pane">
+          <div class="label">이미지 · 영상 · 오디오 URL 재생</div>
+          <div class="input-row">
+            <input id="nestUrlInput" type="text" placeholder="이미지(.png/.jpg), 영상(.mp4), 오디오(.mp3) URL" onkeydown="if(event.key==='Enter') playNestUrl()" />
+            <button onclick="playNestUrl()">재생</button>
+          </div>
+
+          <div class="label">로컬 파일 전송 (최대 20MB, 드래그 가능)</div>
+          <div id="nestDropzone" class="dropzone">
+            <input id="nestFileInput" type="file" accept="image/*,video/*,audio/*" />
+            <button class="btn-nest" onclick="uploadNestMedia()">파일 띄우기</button>
+          </div>
+
+          <div class="label">기기 탐색 및 연결</div>
+          <div class="input-row">
+            <select id="nestSelect" onchange="onSelectNestDevice()" style="max-width: 185px;">
+              <option value="">탐색된 기기...</option>
+            </select>
+            <input id="nestHostInput" type="text" placeholder="192.168.0.30" />
+            <button class="btn-nest" onclick="connectNest()">연결</button>
+          </div>
+          <div class="row row-2">
+            <button onclick="discoverNest()">LAN 기기 탐색</button>
+            <button onclick="refreshNestStatus()">상태 새로고침</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Windows PC Panel -->
+      <section class="panel pc-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="tag-dot tag-pc"></span>
+            <span>Windows PC 제어</span>
+          </div>
+          <span id="pcBadge" class="badge">확인 중</span>
+        </div>
+
+        <div class="info-strip">
+          <div class="info-cell">
+            <span class="info-k">호스트 · IP</span>
+            <span id="pcInfoHost" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">CPU · RAM</span>
+            <span id="pcInfoRes" class="info-v">-</span>
+          </div>
+          <div class="info-cell">
+            <span class="info-k">가동시간</span>
+            <span id="pcInfoUptime" class="info-v">-</span>
+          </div>
+        </div>
+        <div id="pcErrNote" class="error-note" style="display:none"></div>
+
+        <div class="tabs" data-tabgroup="pc">
+          <button class="tab-btn active" onclick="switchTab('pc', 'ctrl', this)">전원 · 볼륨 · 미디어</button>
+          <button class="tab-btn" onclick="switchTab('pc', 'util', this)">앱 · URL · 클립보드</button>
+          <button class="tab-btn" onclick="switchTab('pc', 'cfg', this)">연결 설정</button>
+        </div>
+
+        <!-- PC Tab 1: Power, Volume & Media -->
+        <div id="tab-pc-ctrl" class="tab-pane active">
+          <div class="label">전원 · 세션</div>
+          <div class="row row-3">
+            <button class="btn-pc" onclick="sendPcWol()">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+              WoL 켜기
+            </button>
+            <button onclick="sendPcPower('lock')">화면 잠금</button>
+            <button onclick="sendPcPower('monitor_off')">모니터 끄기</button>
+          </div>
+          <div class="row row-3" style="margin-top: 8px;">
+            <button onclick="sendPcPower('sleep', true)">절전</button>
+            <button class="btn-danger" onclick="sendPcPower('reboot', true)">재부팅</button>
+            <button class="btn-danger" onclick="sendPcPower('shutdown', true)">종료</button>
+          </div>
+
+          <div class="label" style="margin-top: 14px;">마스터 볼륨</div>
+          <div class="vol-row">
+            <button id="pcMuteBtn" class="btn-icon" title="음소거 토글" onclick="pcVolumeAction('toggle_mute')">
+              <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </button>
+            <button class="btn-icon" title="볼륨 -" onclick="pcVolumeAction('down')">-</button>
+            <input id="pcVolSlider" type="range" min="0" max="100" value="50" onchange="setPcVolume(this.value)" oninput="document.getElementById('pcVolVal').textContent=this.value+'%'" />
+            <span id="pcVolVal" class="vol-val">-</span>
+            <button class="btn-icon" title="볼륨 +" onclick="pcVolumeAction('up')">+</button>
+          </div>
+
+          <div class="label" style="margin-top: 14px;">미디어 키</div>
+          <div class="row row-4">
+            <button onclick="pcMedia('prev')">이전 곡</button>
+            <button class="btn-pc" onclick="pcMedia('playpause')">재생 / 일시정지</button>
+            <button onclick="pcMedia('next')">다음 곡</button>
+            <button onclick="pcMedia('stop')">정지</button>
+          </div>
+        </div>
+
+        <!-- PC Tab 2: Presets, URL & Clipboard -->
+        <div id="tab-pc-util" class="tab-pane">
+          <div class="label">프리셋 앱 실행</div>
+          <div id="pcPresetsGrid" class="apps-grid"></div>
+
+          <div class="label">PC 브라우저에서 URL 열기</div>
+          <div class="input-row">
+            <input id="pcUrlInput" type="text" placeholder="https://..." onkeydown="if(event.key==='Enter') openPcUrl()" />
+            <button class="btn-pc" onclick="openPcUrl()">열기</button>
+          </div>
+
+          <div class="label">PC 클립보드로 텍스트 전송</div>
+          <div class="input-row">
+            <input id="pcClipInput" type="text" placeholder="PC에 복사할 텍스트 입력..." onkeydown="if(event.key==='Enter') sendPcClipboard()" />
+            <button onclick="sendPcClipboard()">복사 전송</button>
+          </div>
+        </div>
+
+        <!-- PC Tab 3: Config -->
+        <div id="tab-pc-cfg" class="tab-pane">
+          <div class="label">PC 에이전트 주소 & 포트</div>
+          <div class="input-row">
+            <input id="pcHostInput" type="text" placeholder="192.168.0.10" />
+            <input id="pcPortInput" type="number" placeholder="8766" style="max-width: 110px;" />
+          </div>
+          <div class="label">Wake-on-LAN MAC 주소</div>
+          <div class="input-row">
+            <input id="pcMacInput" type="text" placeholder="AA-BB-CC-DD-EE-FF" />
+          </div>
+          <div class="label">에이전트 인증 토큰 (변경 시에만 입력)</div>
+          <div class="input-row">
+            <input id="pcTokenInput" type="password" placeholder="myhome-pc-agent 창에서 복사한 토큰" />
+            <button class="btn-pc" onclick="savePcConfig()">저장 · 연결</button>
+          </div>
+          <div class="row row-2" style="margin-top: 8px;">
+            <button onclick="refreshPcStatus()">상태 새로고침</button>
+            <button onclick="sendPcPower('cancel_shutdown')">종료 예약 취소</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    let toastTimer = null;
+    function showToast(msg, kind = "ok") {
+      const el = document.getElementById("toast");
+      document.getElementById("toastText").textContent = msg;
+      el.className = "toast show" + (kind === "err" ? " err" : kind === "info" ? " info" : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+    }
+
+    function setView(view) {
+      document.getElementById("shell").dataset.view = view;
+      document.getElementById("viewAll").classList.toggle("active", view === "all");
+      document.getElementById("viewShield").classList.toggle("active", view === "shield");
+      document.getElementById("viewNest").classList.toggle("active", view === "nest");
+      document.getElementById("viewPc").classList.toggle("active", view === "pc");
+    }
+
+    function switchTab(group, name, btn) {
+      const groupEl = document.querySelector(`.tabs[data-tabgroup="${group}"]`);
+      groupEl.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const panel = groupEl.closest(".panel");
+      panel.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+      document.getElementById(`tab-${group}-${name}`).classList.add("active");
+    }
+
+    async function api(url, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const text = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(
+          res.status === 404
+            ? `API(${url})를 찾을 수 없습니다. 웹 서버를 재시작해 주세요.`
+            : `서버 응답 오류 (HTTP ${res.status})`
+        );
+      }
+      if (!res.ok) throw new Error(data.error || data.output || "요청 실패");
+      return data;
+    }
+
+    // --- Shield TV ---
+    async function refreshStatus() {
+      const badge = document.getElementById("statusBadge");
+      const topPill = document.getElementById("topShieldPill");
+      const topState = document.getElementById("topShieldState");
+      const transBadge = document.getElementById("shieldTransportText");
+      const errNote = document.getElementById("shieldErrNote");
+
+      try {
+        const data = await api("/api/status");
+        const hostInput = document.getElementById("hostInput");
+        if (!hostInput.value && data.host) hostInput.value = data.host;
+
+        const rv2 = data.remote_v2 || {};
+        badge.className = "badge";
+        topPill.className = "pill";
+
+        if (rv2.connected) {
+          badge.classList.add("online");
+          badge.textContent = "Remote v2";
+          topPill.classList.add("online");
+          topState.textContent = "Remote v2";
+          transBadge.className = "badge online";
+          transBadge.textContent = "키: Remote v2 (고속)";
+        } else if (data.state === "device") {
+          badge.classList.add("online");
+          badge.textContent = "ADB 연결";
+          topPill.classList.add("online");
+          topState.textContent = "ADB";
+          transBadge.className = "badge";
+          transBadge.textContent = "키: ADB (폴백)";
+        } else if (data.state === "unauthorized") {
+          badge.classList.add("unauth");
+          badge.textContent = "ADB 승인 대기";
+          topPill.classList.add("warn");
+          topState.textContent = "승인 대기";
+          transBadge.className = "badge unauth";
+          transBadge.textContent = "승인 대기";
+        } else {
+          badge.classList.add("offline");
+          badge.textContent = "오프라인";
+          topPill.classList.add("offline");
+          topState.textContent = "오프라인";
+          transBadge.className = "badge offline";
+          transBadge.textContent = "미연결";
+        }
+
+        const powerText =
+          data.wakefulness ||
+          (rv2.is_on === true ? "Awake" : rv2.is_on === false ? "Asleep" : "-");
+        const appText = data.foreground_app || rv2.current_app || "-";
+        document.getElementById("infoApp").textContent = appText;
+        document.getElementById("infoApp").title = appText;
+        document.getElementById("infoPower").textContent = powerText;
+        document.getElementById("infoAdb").textContent =
+          `${data.state === "device" ? "연결됨" : data.state} · ${data.host}`;
+
+        if (rv2.last_error) {
+          errNote.style.display = "block";
+          errNote.textContent = `Remote v2: ${rv2.last_error}`;
+        } else {
+          errNote.style.display = "none";
+        }
+
+        renderPresets(data.presets || {});
+      } catch (err) {
+        badge.className = "badge offline";
+        badge.textContent = "오류";
+        topPill.className = "pill offline";
+        topState.textContent = "오류";
+        errNote.style.display = "block";
+        errNote.textContent = err.message;
+      }
+    }
+
+    function renderPresets(presets) {
+      const grid = document.getElementById("appsGrid");
+      if (grid.childElementCount > 0) return;
+      for (const [key, item] of Object.entries(presets)) {
+        const btn = document.createElement("button");
+        btn.textContent = item.label;
+        btn.onclick = () => launchApp(key, item.label);
+        grid.appendChild(btn);
+      }
+    }
+
+    async function connectShield() {
+      const host = document.getElementById("hostInput").value.trim();
+      try {
+        const res = await api("/api/connect", "POST", { host });
+        showToast(res.ok ? "ADB 연결 성공" : res.output);
+      } catch (err) {
+        showToast(err.message, "err");
+      } finally {
+        refreshStatus();
+      }
+    }
+
+    async function sendKey(key) {
+      try {
+        const res = await api("/api/key", "POST", { key });
+        const tag = res.transport === "remote_v2" ? "v2" : "ADB";
+        showToast(`키 전송 [${tag}]: ${key}`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function startAtvPair() {
+      const host = document.getElementById("hostInput").value.trim();
+      showToast("Shield TV에 PIN 요청 중...", "info");
+      try {
+        await api("/api/atv/pair/start", "POST", { host });
+        showToast("TV 화면의 6자리 PIN을 입력해 주세요", "info");
+        document.getElementById("atvPinInput").focus();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function finishAtvPair() {
+      const input = document.getElementById("atvPinInput");
+      const code = input.value.trim();
+      if (!code) {
+        showToast("TV 화면의 6자리 PIN을 입력하세요", "err");
+        input.focus();
+        return;
+      }
+      showToast("PIN 확인 및 연결 중...", "info");
+      try {
+        await api("/api/atv/pair/finish", "POST", { code });
+        input.value = "";
+        showToast("Remote v2 페어링 완료");
+        refreshStatus();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function connectAtv() {
+      const host = document.getElementById("hostInput").value.trim();
+      showToast("Remote v2 연결 중...", "info");
+      try {
+        await api("/api/atv/connect", "POST", { host });
+        showToast("Remote v2 연결됨");
+        refreshStatus();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendText() {
+      const input = document.getElementById("textInput");
+      const text = input.value;
+      if (!text) return;
+      try {
+        await api("/api/text", "POST", { text });
+        input.value = "";
+        showToast("텍스트 전송 완료");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function launchApp(app, label) {
+      try {
+        await api("/api/app", "POST", { app });
+        showToast(`${label || app} 실행`);
+        setTimeout(refreshStatus, 1200);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function launchCustomPkg() {
+      const pkg = document.getElementById("pkgInput").value.trim();
+      if (pkg) launchApp(pkg, pkg);
+    }
+
+    async function takeScreenshot() {
+      const img = document.getElementById("screenPreview");
+      const empty = document.getElementById("screenEmpty");
+      showToast("화면 캡처 중...", "info");
+      const res = await fetch(`/api/screenshot?t=${Date.now()}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "캡처 실패" }));
+        showToast(err.error || "캡처 실패", "err");
+        return;
+      }
+      const blob = await res.blob();
+      img.src = URL.createObjectURL(blob);
+      img.style.display = "block";
+      empty.style.display = "none";
+      showToast("캡처 완료");
+    }
+
+    function hideScreenshot() {
+      document.getElementById("screenPreview").style.display = "none";
+      document.getElementById("screenEmpty").style.display = "block";
+    }
+
+    // --- Google Nest Hub ---
+    function renderNestStatus(data) {
+      const badge = document.getElementById("nestBadge");
+      const topPill = document.getElementById("topNestPill");
+      const topState = document.getElementById("topNestState");
+      const hostInput = document.getElementById("nestHostInput");
+      const slider = document.getElementById("nestVolSlider");
+      const volVal = document.getElementById("nestVolVal");
+      const muteBtn = document.getElementById("nestMuteBtn");
+      const errNote = document.getElementById("nestErrNote");
+
+      if (data.host && !hostInput.value) hostInput.value = data.host;
+
+      badge.className = "badge";
+      topPill.className = "pill";
+
+      if (!data.available) {
+        badge.classList.add("offline");
+        badge.textContent = "모듈 없음";
+        topPill.classList.add("offline");
+        topState.textContent = "모듈 없음";
+        return;
+      }
+
+      if (data.connected) {
+        badge.classList.add("nest-on");
+        badge.textContent = "연결됨";
+        topPill.classList.add("nest-online");
+        topState.textContent = data.volume !== null && data.volume !== undefined ? `${data.volume}%` : "연결됨";
+      } else {
+        badge.classList.add("offline");
+        badge.textContent = "오프라인";
+        topPill.classList.add("offline");
+        topState.textContent = "오프라인";
+      }
+
+      if (data.volume !== null && data.volume !== undefined) {
+        slider.value = data.volume;
+        volVal.textContent = `${data.volume}%`;
+      } else {
+        volVal.textContent = "-";
+      }
+      muteBtn.style.color = data.muted ? "var(--danger)" : "";
+
+      const devLabel = `${data.name || "Nest"} · ${data.host || "미설정"}`;
+      const appLabel = `${data.app_name || "-"} (${data.media_state || "IDLE"})`;
+      const mediaLabel = data.media_title
+        ? `${data.media_title}${data.media_artist ? " - " + data.media_artist : ""}`
+        : "-";
+
+      document.getElementById("nestInfoDevice").textContent = devLabel;
+      document.getElementById("nestInfoApp").textContent = appLabel;
+      document.getElementById("nestInfoMedia").textContent = mediaLabel;
+      document.getElementById("nestInfoMedia").title = mediaLabel;
+
+      if (data.error) {
+        errNote.style.display = "block";
+        errNote.textContent = data.error;
+      } else {
+        errNote.style.display = "none";
+      }
+    }
+
+    async function refreshNestStatus() {
+      try {
+        const data = await api("/api/nest/status");
+        renderNestStatus(data);
+      } catch (err) {
+        document.getElementById("nestBadge").className = "badge offline";
+        document.getElementById("nestBadge").textContent = "오류";
+        document.getElementById("nestErrNote").style.display = "block";
+        document.getElementById("nestErrNote").textContent = err.message;
+      }
+    }
+
+    async function discoverNest() {
+      showToast("LAN에서 Cast 기기 탐색 중...", "info");
+      try {
+        const res = await api("/api/nest/discover");
+        const sel = document.getElementById("nestSelect");
+        sel.innerHTML = `<option value="">탐색된 기기 (${res.devices.length})</option>`;
+        for (const d of res.devices) {
+          const opt = document.createElement("option");
+          opt.value = JSON.stringify({ host: d.host, port: d.port, name: d.name });
+          opt.textContent = `${d.name} (${d.host})`;
+          sel.appendChild(opt);
+        }
+        showToast(`${res.devices.length}대 기기 발견`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function onSelectNestDevice() {
+      const val = document.getElementById("nestSelect").value;
+      if (!val) return;
+      const dev = JSON.parse(val);
+      document.getElementById("nestHostInput").value = dev.host;
+      connectNest(dev.host, dev.port, dev.name);
+    }
+
+    async function connectNest(hostArg, portArg, nameArg) {
+      const host = (hostArg || document.getElementById("nestHostInput").value).trim();
+      if (!host) {
+        showToast("Nest IP를 입력하거나 탐색에서 선택하세요", "err");
+        return;
+      }
+      showToast("Nest 연결 중...", "info");
+      try {
+        const data = await api("/api/nest/connect", "POST", {
+          host,
+          port: portArg || 8009,
+          name: nameArg || "",
+        });
+        renderNestStatus(data);
+        showToast(`Nest 연결됨: ${data.name || host}`);
+      } catch (err) {
+        showToast(err.message, "err");
+        refreshNestStatus();
+      }
+    }
+
+    async function setNestVolume(level) {
+      try {
+        const data = await api("/api/nest/volume", "POST", { level: Number(level) });
+        renderNestStatus(data);
+        showToast(`Nest 볼륨 ${data.volume}%`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function nestVolumeAction(action) {
+      try {
+        const data = await api("/api/nest/volume", "POST", { action });
+        renderNestStatus(data);
+        showToast(data.muted ? "Nest 음소거됨" : `Nest 볼륨 ${data.volume}%`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function nestMedia(action) {
+      try {
+        const data = await api("/api/nest/media", "POST", { action });
+        renderNestStatus(data);
+        showToast(`Nest 미디어: ${action}`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendNestTts(customText) {
+      const input = document.getElementById("nestTtsInput");
+      const text = (customText !== undefined ? customText : input.value).trim();
+      const lang = document.getElementById("nestTtsLang").value;
+      if (!text) return;
+      showToast("음성 생성 및 전송 중...", "info");
+      try {
+        await api("/api/nest/tts", "POST", { text, lang });
+        if (customText === undefined) input.value = "";
+        showToast("TTS 방송 전송 완료");
+        setTimeout(refreshNestStatus, 1000);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function quickTts(msg) { sendNestTts(msg); }
+
+    async function playNestUrl() {
+      const url = document.getElementById("nestUrlInput").value.trim();
+      if (!url) return;
+      showToast("미디어 URL 전송 중...", "info");
+      try {
+        await api("/api/nest/play", "POST", { url });
+        showToast("재생 요청 완료");
+        setTimeout(refreshNestStatus, 1200);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function uploadNestMedia(droppedFile) {
+      const fileInput = document.getElementById("nestFileInput");
+      const file = droppedFile || (fileInput.files && fileInput.files[0]);
+      if (!file) {
+        showToast("전송할 파일을 선택하세요", "err");
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        showToast("파일 크기는 최대 20MB까지 지원합니다", "err");
+        return;
+      }
+      showToast(`전송 중: ${file.name}`, "info");
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          await api("/api/nest/upload", "POST", {
+            filename: file.name,
+            content_type: file.type || "",
+            data_base64: reader.result,
+          });
+          showToast(`화면 전송 완료: ${file.name}`);
+          setTimeout(refreshNestStatus, 1200);
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      };
+      reader.onerror = () => showToast("파일 읽기에 실패했습니다", "err");
+      reader.readAsDataURL(file);
+    }
+
+    async function showNestBoard() {
+      const title = document.getElementById("nestBoardTitle").value.trim() || "알림";
+      const message = document.getElementById("nestBoardMsg").value.trim();
+      const theme = document.getElementById("nestBoardTheme").value;
+      if (!message) {
+        showToast("화면에 표시할 문구를 입력하세요", "err");
+        return;
+      }
+      showToast("액정 알림판 전송 중...", "info");
+      try {
+        await api("/api/nest/board", "POST", { title, message, theme });
+        showToast("알림판 표시 완료");
+        setTimeout(refreshNestStatus, 1200);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function quickBoard(title, message, theme) {
+      document.getElementById("nestBoardTitle").value = title;
+      document.getElementById("nestBoardMsg").value = message;
+      document.getElementById("nestBoardTheme").value = theme;
+      showNestBoard();
+    }
+
+    async function castNestWeb() {
+      const url = document.getElementById("nestWebUrl").value.trim();
+      if (!url) return;
+      showToast("웹 페이지 전송 중...", "info");
+      try {
+        await api("/api/nest/web", "POST", { url, force: true });
+        showToast("웹 페이지 표시 요청 완료");
+        setTimeout(refreshNestStatus, 1500);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function playNestYoutube() {
+      const url = document.getElementById("nestYtInput").value.trim();
+      if (!url) return;
+      showToast("YouTube 영상 실행 중...", "info");
+      try {
+        const res = await api("/api/nest/youtube", "POST", { url });
+        showToast(`YouTube 실행: ${res.video_id}`);
+        setTimeout(refreshNestStatus, 1500);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    // --- Windows PC ---
+    function formatUptime(secs) {
+      if (secs === null || secs === undefined) return "-";
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      if (d > 0) return `${d}일 ${h}시간 ${m}분`;
+      if (h > 0) return `${h}시간 ${m}분`;
+      return `${m}분`;
+    }
+
+    function renderPcStatus(data) {
+      const badge = document.getElementById("pcBadge");
+      const topPill = document.getElementById("topPcPill");
+      const topState = document.getElementById("topPcState");
+      const errNote = document.getElementById("pcErrNote");
+      const hostIn = document.getElementById("pcHostInput");
+      const portIn = document.getElementById("pcPortInput");
+      const macIn = document.getElementById("pcMacInput");
+
+      if (data.host && !hostIn.value) hostIn.value = data.host;
+      if (data.port && !portIn.value) portIn.value = data.port;
+      if (data.mac && !macIn.value) macIn.value = data.mac;
+
+      badge.className = "badge";
+      topPill.className = "pill";
+
+      if (data.online) {
+        badge.classList.add("pc-on");
+        badge.textContent = "온라인";
+        topPill.classList.add("pc-online");
+        topState.textContent = `CPU ${Math.round(data.cpu_percent || 0)}%`;
+        document.getElementById("pcInfoHost").textContent = `${data.hostname || "PC"} · ${data.host}`;
+        document.getElementById("pcInfoRes").textContent =
+          `CPU ${data.cpu_percent ?? "-"}% · RAM ${data.ram_used_gb ?? "-"}/${data.ram_total_gb ?? "-"}GB`;
+        document.getElementById("pcInfoUptime").textContent = formatUptime(data.uptime_seconds);
+
+        if (data.volume !== null && data.volume !== undefined) {
+          document.getElementById("pcVolSlider").value = data.volume;
+          document.getElementById("pcVolVal").textContent = `${data.volume}%`;
+        }
+        document.getElementById("pcMuteBtn").style.color = data.muted ? "var(--danger)" : "";
+
+        const grid = document.getElementById("pcPresetsGrid");
+        grid.innerHTML = "";
+        for (const p of data.presets || []) {
+          const btn = document.createElement("button");
+          btn.textContent = p.label || p.id;
+          btn.onclick = () => launchPcApp(p.id, p.label || p.id);
+          grid.appendChild(btn);
+        }
+        errNote.style.display = "none";
+      } else {
+        badge.classList.add("offline");
+        badge.textContent = "오프라인";
+        topPill.classList.add("offline");
+        topState.textContent = "오프라인";
+        document.getElementById("pcInfoHost").textContent = data.host || "미설정";
+        document.getElementById("pcInfoRes").textContent = "-";
+        document.getElementById("pcInfoUptime").textContent = "-";
+        if (data.error) {
+          errNote.style.display = "block";
+          errNote.textContent = data.error;
+        } else {
+          errNote.style.display = "none";
+        }
+      }
+    }
+
+    async function refreshPcStatus() {
+      try {
+        const data = await api("/api/pc/status");
+        renderPcStatus(data);
+      } catch (err) {
+        document.getElementById("pcBadge").className = "badge offline";
+        document.getElementById("pcBadge").textContent = "오류";
+        document.getElementById("pcErrNote").style.display = "block";
+        document.getElementById("pcErrNote").textContent = err.message;
+      }
+    }
+
+    async function savePcConfig() {
+      const host = document.getElementById("pcHostInput").value.trim();
+      const port = Number(document.getElementById("pcPortInput").value || 8766);
+      const mac = document.getElementById("pcMacInput").value.trim();
+      const token = document.getElementById("pcTokenInput").value.trim();
+      showToast("PC 설정 저장 중...", "info");
+      try {
+        const data = await api("/api/pc/config", "POST", { host, port, mac, token });
+        document.getElementById("pcTokenInput").value = "";
+        renderPcStatus(data);
+        showToast(data.online ? "PC 연결 완료" : "PC 설정 저장됨 (오프라인)");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendPcWol() {
+      showToast("Wake-on-LAN 패킷 전송 중...", "info");
+      try {
+        const res = await api("/api/pc/wol", "POST", {});
+        showToast(res.message || "WoL 전송 완료");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendPcPower(action, needConfirm = false) {
+      const labels = {
+        lock: "화면 잠금",
+        monitor_off: "모니터 끄기",
+        sleep: "절전 모드",
+        reboot: "재부팅",
+        shutdown: "종료",
+        cancel_shutdown: "종료 예약 취소",
+      };
+      if (needConfirm && !confirm(`PC에 '${labels[action] || action}' 명령을 실행할까요?`)) return;
+      try {
+        const res = await api("/api/pc/power", "POST", { action });
+        showToast(res.message || `PC: ${labels[action] || action}`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function setPcVolume(level) {
+      try {
+        const res = await api("/api/pc/volume", "POST", { level: Number(level) });
+        document.getElementById("pcVolVal").textContent = `${res.volume}%`;
+        document.getElementById("pcMuteBtn").style.color = res.muted ? "var(--danger)" : "";
+        showToast(`PC 볼륨 ${res.volume}%`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function pcVolumeAction(action) {
+      try {
+        const res = await api("/api/pc/volume", "POST", { action });
+        document.getElementById("pcVolSlider").value = res.volume;
+        document.getElementById("pcVolVal").textContent = `${res.volume}%`;
+        document.getElementById("pcMuteBtn").style.color = res.muted ? "var(--danger)" : "";
+        showToast(res.muted ? "PC 음소거됨" : `PC 볼륨 ${res.volume}%`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function pcMedia(action) {
+      try {
+        await api("/api/pc/media", "POST", { action });
+        showToast(`PC 미디어: ${action}`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function openPcUrl() {
+      const input = document.getElementById("pcUrlInput");
+      const url = input.value.trim();
+      if (!url) return;
+      try {
+        await api("/api/pc/url", "POST", { url });
+        input.value = "";
+        showToast("PC 브라우저에서 열었습니다");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function launchPcApp(preset, label) {
+      try {
+        await api("/api/pc/app", "POST", { preset });
+        showToast(`PC 실행: ${label}`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendPcClipboard() {
+      const input = document.getElementById("pcClipInput");
+      const text = input.value;
+      if (!text) return;
+      try {
+        const res = await api("/api/pc/clipboard", "POST", { text });
+        input.value = "";
+        showToast(`PC 클립보드에 복사됨 (${res.length}자)`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function refreshAll() {
+      refreshStatus();
+      refreshNestStatus();
+      refreshPcStatus();
+    }
+
+    // Drag & Drop for Nest Upload
+    const dz = document.getElementById("nestDropzone");
+    ["dragenter", "dragover"].forEach((ev) =>
+      dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("dragover"); })
+    );
+    ["dragleave", "drop"].forEach((ev) =>
+      dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("dragover"); })
+    );
+    dz.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) uploadNestMedia(file);
+    });
+
+    // Keyboard shortcuts for Shield
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      const map = {
+        ArrowUp: "up",
+        ArrowDown: "down",
+        ArrowLeft: "left",
+        ArrowRight: "right",
+        Enter: "ok",
+        Escape: "back",
+        Backspace: "back",
+        " ": "playpause",
+        h: "home",
+        H: "home",
+        m: "mute",
+        M: "mute",
+        "+": "volup",
+        "=": "volup",
+        "-": "voldown",
+      };
+      if (map[e.key]) {
+        e.preventDefault();
+        sendKey(map[e.key]);
+      }
+    });
+
+    refreshAll();
+  </script>
+</body>
+</html>

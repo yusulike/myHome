@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Agent handoff & temporary files
+.agents/
+
+# Local session / credential files
+.atv_certs/
+.adb_keys/
+cp_tv_session.json
+cp_cookies.json
+cp_device.json
+*.twc
+
+# Rust PC Agent
+pc-agent/target/
+agent_config.json
+
+# OS
+.DS_Store
+Thumbs.db

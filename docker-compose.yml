@@ -1,0 +1,20 @@
+services:
+  myhome-remote:
+    build: .
+    container_name: myhome-remote
+    restart: unless-stopped
+    # mDNS(Google Cast 탐색), Shield ADB/Remote v2, Nest TTS 콜백을 위해 host 네트워크 사용
+    network_mode: host
+    environment:
+      - TZ=Asia/Seoul
+      - SHIELD_HOST=192.168.1.10
+      - SHIELD_PORT=5555
+      - NEST_HOST=192.168.1.20
+      - NEST_PORT=8009
+      - PC_HOST=192.168.1.30
+      - PC_PORT=8766
+      - PC_MAC=${PC_MAC:-}
+    volumes:
+      - ./config.json:/app/config.json
+      - ./.atv_certs:/app/.atv_certs
+      - ./.adb_keys:/root/.android

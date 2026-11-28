@@ -1,0 +1,11 @@
+.git
+.gitignore
+.agents
+.atv_certs
+.adb_keys
+__pycache__
+*.pyc
+plugin.video.coupangm
+README.md
+shield.bat
+pc-agent
