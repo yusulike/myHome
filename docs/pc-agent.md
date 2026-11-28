@@ -11,6 +11,7 @@
 - **Windows 네이티브 제어**:
   - **오디오**: Windows Core Audio (`IAudioEndpointVolume`) 마스터 볼륨/음소거 제어
   - **미디어 키**: `SendInput`으로 `VK_MEDIA_PLAY_PAUSE`, `NEXT`, `PREV`, `STOP` 전송
+  - **마우스 · 키보드 에뮬레이션**: Win32 `SendInput`으로 마우스 상대 이동(`MOUSEEVENTF_MOVE`)·클릭·더블클릭·휠 스크롤, 특수키·단축키(`ctrl+c`, `alt+tab`, `win+d`, `hangul` 등), 유니코드 텍스트 입력(`KEYEVENTF_UNICODE`) 지원 *(UIPI 제약으로 일반 권한 실행 시 관리자 권한 창에는 입력이 차단됩니다)*
   - **전원/화면**: `LockWorkStation`, `WM_SYSCOMMAND (SC_MONITORPOWER)`, `SetSuspendState`, `shutdown /s /t 3`, `/r /t 3`, `/a`
   - **유틸리티**: `ShellExecuteW`로 URL/앱 프리셋 실행, `CF_UNICODETEXT` 유니코드 클립보드 쓰기
   - **시스템 모니터링**: `sysinfo` 기반 CPU/RAM/Uptime/OS/호스트명 수집

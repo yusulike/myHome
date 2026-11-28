@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|
 | **NVIDIA Shield TV** | Android TV Remote v2 + ADB 하이브리드 | D-Pad·미디어·볼륨 키 입력(미연결 시 ADB 자동 폴백), 6자리 PIN 페어링, 텍스트 전송, 앱 프리셋 12종 실행, 설치 앱 목록, TV 화면 PNG 캡처, ADB 셸 |
 | **Google Nest Hub (2세대)** | Google Cast (`PyChromecast`) + DashCast + `gTTS` | mDNS 기기 탐색, 볼륨·음소거·미디어 제어, 한국어·영어·일본어 TTS 음성 방송, 실시간 시계 포함 알림판 HTML 표시, 웹페이지 캐스팅, YouTube 재생, 로컬 파일 업로드 캐스팅(최대 20MB) |
-| **Windows PC** | Wake-on-LAN (UDP 9) + Rust HTTP REST (`:8766`) | 원격 부팅(WoL), CPU/RAM/가동시간 조회, Windows Core Audio 마스터 볼륨·음소거, 전역 미디어 키, 화면 잠금·모니터 끄기·절전·종료/재부팅(취소), URL·앱 프리셋 실행, 클립보드 전송 |
+| **Windows PC** | Wake-on-LAN (UDP 9) + Rust HTTP REST (`:8766`) | 원격 부팅(WoL), CPU/RAM/가동시간 조회, Windows Core Audio 마스터 볼륨·음소거, 전역 미디어 키, 모바일 터치패드 마우스(이동·클릭·스크롤)·키보드/단축키 입력, 화면 잠금·모니터 끄기·절전·종료/재부팅(취소), URL·앱 프리셋 실행, 클립보드 전송 |
 
 Windows PC 에이전트(`myhome-pc-agent.exe`)는 별도 런타임 없이 순수 Win32 API로 빌드되는 단일 실행 파일(약 520KB)이며, GUI 창·시스템 트레이·CLI(`--minimized`, `--headless`, `autostart`)를 모두 지원합니다.
 

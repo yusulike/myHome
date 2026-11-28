@@ -196,6 +196,46 @@ fn handle_request(
             let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("");
             actions::set_clipboard(text).map(|chars| json!({ "ok": true, "length": chars }))
         }
+        "/api/input/mouse" => {
+            let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            let dx = body
+                .get("dx")
+                .and_then(|v| v.as_f64())
+                .map(|v| v.round() as i32)
+                .unwrap_or(0);
+            let dy = body
+                .get("dy")
+                .and_then(|v| v.as_f64())
+                .map(|v| v.round() as i32)
+                .unwrap_or(0);
+            let button = body.get("button").and_then(|v| v.as_str()).unwrap_or("left");
+            let delta = body
+                .get("delta")
+                .and_then(|v| v.as_f64())
+                .map(|v| v.round() as i32)
+                .unwrap_or(0);
+            actions::mouse_action(action, dx, dy, button, delta)
+                .map(|act| json!({ "ok": true, "action": act }))
+        }
+        "/api/input/key" => {
+            let key = body.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            let modifiers: Vec<String> = body
+                .get("modifiers")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            actions::key_action(key, &modifiers).map(|k| json!({ "ok": true, "key": k }))
+        }
+        "/api/input/text" => {
+            let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            let enter = body.get("enter").and_then(|v| v.as_bool()).unwrap_or(false);
+            actions::type_text(text, enter)
+                .map(|chars| json!({ "ok": true, "length": chars, "enter": enter }))
+        }
         _ => {
             respond_json(req, 404, json!({ "ok": false, "error": "Not found" }));
             return;

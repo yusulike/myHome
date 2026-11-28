@@ -657,6 +657,28 @@ def make_handler(
                     self._send_json(pc.send_clipboard(text))
                     return
 
+                if path == "/api/pc/mouse":
+                    action = str(body.get("action", ""))
+                    dx = int(round(float(body.get("dx", 0) or 0)))
+                    dy = int(round(float(body.get("dy", 0) or 0)))
+                    button = str(body.get("button", "left") or "left")
+                    delta = int(round(float(body.get("delta", 0) or 0)))
+                    self._send_json(pc.mouse(action=action, dx=dx, dy=dy, button=button, delta=delta))
+                    return
+
+                if path == "/api/pc/key":
+                    key = str(body.get("key", ""))
+                    raw_mods = body.get("modifiers")
+                    modifiers = [str(m) for m in raw_mods] if isinstance(raw_mods, list) else []
+                    self._send_json(pc.key(key=key, modifiers=modifiers))
+                    return
+
+                if path == "/api/pc/text":
+                    text = str(body.get("text", ""))
+                    enter = bool(body.get("enter", False))
+                    self._send_json(pc.type_text(text=text, enter=enter))
+                    return
+
                 self.send_error(HTTPStatus.NOT_FOUND)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)

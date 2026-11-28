@@ -260,3 +260,36 @@ class PCController:
 
     def send_clipboard(self, text: str) -> dict[str, Any]:
         return self._request("POST", "/api/util/clipboard", {"text": text}, timeout=2.5)
+
+    def mouse(
+        self,
+        action: str,
+        dx: int = 0,
+        dy: int = 0,
+        button: str = "left",
+        delta: int = 0,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"action": action}
+        if dx:
+            payload["dx"] = int(dx)
+        if dy:
+            payload["dy"] = int(dy)
+        if button:
+            payload["button"] = button
+        if delta:
+            payload["delta"] = int(delta)
+        return self._request("POST", "/api/input/mouse", payload, timeout=1.5)
+
+    def key(self, key: str, modifiers: list[str] | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {"key": key}
+        if modifiers:
+            payload["modifiers"] = [str(m) for m in modifiers if str(m).strip()]
+        return self._request("POST", "/api/input/key", payload, timeout=2.0)
+
+    def type_text(self, text: str, enter: bool = False) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/input/text",
+            {"text": text, "enter": bool(enter)},
+            timeout=3.0,
+        )

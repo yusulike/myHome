@@ -247,6 +247,76 @@
     .badge.pc-on { background: var(--pc-soft); color: var(--pc); border-color: rgba(168, 85, 247, 0.35); }
     .btn-pc { background: var(--pc); color: #fff; border-color: transparent; }
     .btn-pc:hover { background: var(--pc-hover); border-color: transparent; }
+
+    /* PC Touchpad & Keyboard */
+    .touchpad {
+      position: relative;
+      height: 192px;
+      border-radius: var(--radius-md);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.08), transparent 72%),
+        repeating-radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 18px),
+        #0d1118;
+      border: 1px solid var(--border);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: crosshair;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--text-3);
+      font-size: 12px;
+      transition: border-color var(--t), box-shadow var(--t);
+      overflow: hidden;
+    }
+    .touchpad.active {
+      border-color: rgba(168, 85, 247, 0.6);
+      box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.25);
+    }
+    .touchpad-hint {
+      pointer-events: none;
+      text-align: center;
+      line-height: 1.5;
+      padding: 0 14px;
+    }
+    .touchpad-sub {
+      font-size: 11px;
+      opacity: 0.72;
+    }
+    .sens-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-3);
+    }
+    .sens-ctrl input[type="range"] {
+      width: 78px;
+      accent-color: var(--pc);
+    }
+    .mod-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .mod-btn {
+      padding: 7px 8px;
+      font-size: 12px;
+    }
+    .mod-btn.active {
+      background: var(--pc-soft);
+      color: var(--pc);
+      border-color: rgba(168, 85, 247, 0.55);
+    }
+    .key-btn {
+      padding: 8px 6px;
+      font-size: 12px;
+    }
     .badge.unauth { background: var(--warn-soft); color: var(--warn); border-color: rgba(227, 168, 53, 0.35); }
     .badge.offline { background: var(--danger-soft); color: var(--danger); border-color: rgba(240, 93, 94, 0.35); }
 
@@ -1023,6 +1093,7 @@
 
         <div class="tabs" data-tabgroup="pc">
           <button class="tab-btn active" onclick="switchTab('pc', 'ctrl', this)">전원 · 볼륨 · 미디어</button>
+          <button class="tab-btn" onclick="switchTab('pc', 'input', this)">마우스 · 키보드</button>
           <button class="tab-btn" onclick="switchTab('pc', 'util', this)">앱 · URL · 클립보드</button>
           <button class="tab-btn" onclick="switchTab('pc', 'cfg', this)">연결 설정</button>
         </div>
@@ -1064,7 +1135,76 @@
           </div>
         </div>
 
-        <!-- PC Tab 2: Presets, URL & Clipboard -->
+        <!-- PC Tab 2: Touchpad & Keyboard -->
+        <div id="tab-pc-input" class="tab-pane">
+          <div class="label">
+            <span>터치패드</span>
+            <label class="sens-ctrl">
+              <span>감도</span>
+              <input id="pcTouchSens" type="range" min="0.5" max="3.0" step="0.1" value="1.6" oninput="updatePcTouchSens(this.value)" />
+              <span id="pcTouchSensVal">1.6x</span>
+            </label>
+          </div>
+          <div id="pcTouchpad" class="touchpad" aria-label="PC 마우스 터치패드">
+            <div class="touchpad-hint">
+              <div>드래그: 커서 이동 · 탭: 좌클릭 · 더블탭: 더블클릭</div>
+              <div class="touchpad-sub">두 손가락 탭: 우클릭 · 두 손가락 드래그: 스크롤</div>
+            </div>
+          </div>
+
+          <div class="row row-3" style="margin-top: 8px;">
+            <button onclick="pcMouseClick('left')">좌클릭</button>
+            <button onclick="pcMouseDblClick()">더블클릭</button>
+            <button onclick="pcMouseClick('right')">우클릭</button>
+          </div>
+          <div class="row row-3" style="margin-top: 6px;">
+            <button onclick="pcMouseScroll(360)">스크롤 ▲</button>
+            <button onclick="pcMouseClick('middle')">가운데 클릭</button>
+            <button onclick="pcMouseScroll(-360)">스크롤 ▼</button>
+          </div>
+
+          <div class="label" style="margin-top: 14px;">키보드 텍스트 입력</div>
+          <div class="input-row">
+            <input id="pcTypeInput" type="text" placeholder="PC에 바로 타이핑할 텍스트 (한글/영문)..." onkeydown="if(event.key==='Enter') sendPcText(true)" />
+            <button onclick="sendPcText(false)">입력</button>
+            <button class="btn-pc" onclick="sendPcText(true)">입력+↵</button>
+          </div>
+
+          <div class="label">조합키 (누른 뒤 아래 키 선택)</div>
+          <div class="mod-row">
+            <button type="button" class="mod-btn" data-mod="ctrl" onclick="togglePcMod('ctrl', this)">Ctrl</button>
+            <button type="button" class="mod-btn" data-mod="alt" onclick="togglePcMod('alt', this)">Alt</button>
+            <button type="button" class="mod-btn" data-mod="shift" onclick="togglePcMod('shift', this)">Shift</button>
+            <button type="button" class="mod-btn" data-mod="win" onclick="togglePcMod('win', this)">Win</button>
+          </div>
+
+          <div class="row row-4">
+            <button class="key-btn" onclick="sendPcKey('esc')">Esc</button>
+            <button class="key-btn" onclick="sendPcKey('tab')">Tab</button>
+            <button class="key-btn" onclick="sendPcKey('backspace')">⌫ Back</button>
+            <button class="key-btn btn-pc" onclick="sendPcKey('enter')">↵ Enter</button>
+          </div>
+          <div class="row row-4" style="margin-top: 6px;">
+            <button class="key-btn" onclick="sendPcKey('left')">←</button>
+            <button class="key-btn" onclick="sendPcKey('up')">↑</button>
+            <button class="key-btn" onclick="sendPcKey('down')">↓</button>
+            <button class="key-btn" onclick="sendPcKey('right')">→</button>
+          </div>
+          <div class="row row-4" style="margin-top: 6px;">
+            <button class="key-btn" onclick="sendPcKey('ctrl+c')">복사</button>
+            <button class="key-btn" onclick="sendPcKey('ctrl+v')">붙여넣기</button>
+            <button class="key-btn" onclick="sendPcKey('ctrl+z')">실행취소</button>
+            <button class="key-btn" onclick="sendPcKey('ctrl+a')">전체선택</button>
+          </div>
+          <div class="row row-4" style="margin-top: 6px;">
+            <button class="key-btn" onclick="sendPcKey('alt+tab')">창 전환</button>
+            <button class="key-btn" onclick="sendPcKey('win+d')">바탕화면</button>
+            <button class="key-btn" onclick="sendPcKey('hangul')">한/영</button>
+            <button class="key-btn" onclick="sendPcKey('delete')">Delete</button>
+          </div>
+        </div>
+
+        <!-- PC Tab 3: Presets, URL & Clipboard -->
         <div id="tab-pc-util" class="tab-pane">
           <div class="label">프리셋 앱 실행</div>
           <div id="pcPresetsGrid" class="apps-grid"></div>
@@ -1879,6 +2019,245 @@
         showToast(err.message, "err");
       }
     }
+
+    // --- PC Mouse Touchpad & Keyboard ---
+    const pcActiveMods = new Set();
+    let pcTouchSens = Number(localStorage.getItem("myhome_pc_touch_sens") || 1.6);
+    if (!Number.isFinite(pcTouchSens) || pcTouchSens < 0.5 || pcTouchSens > 3.0) pcTouchSens = 1.6;
+
+    function updatePcTouchSens(val) {
+      pcTouchSens = Number(val) || 1.6;
+      localStorage.setItem("myhome_pc_touch_sens", String(pcTouchSens));
+      const el = document.getElementById("pcTouchSensVal");
+      if (el) el.textContent = `${pcTouchSens.toFixed(1)}x`;
+    }
+
+    function togglePcMod(mod, btn) {
+      if (pcActiveMods.has(mod)) {
+        pcActiveMods.delete(mod);
+        btn.classList.remove("active");
+      } else {
+        pcActiveMods.add(mod);
+        btn.classList.add("active");
+      }
+    }
+
+    function clearPcMods() {
+      pcActiveMods.clear();
+      document.querySelectorAll(".mod-btn.active").forEach((b) => b.classList.remove("active"));
+    }
+
+    async function pcMouseClick(button = "left") {
+      try {
+        await api("/api/pc/mouse", "POST", { action: "click", button });
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function pcMouseDblClick() {
+      try {
+        await api("/api/pc/mouse", "POST", { action: "dblclick", button: "left" });
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function pcMouseScroll(delta) {
+      try {
+        await api("/api/pc/mouse", "POST", { action: "scroll", delta: Math.round(delta) });
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendPcKey(key) {
+      const modifiers = Array.from(pcActiveMods);
+      try {
+        await api("/api/pc/key", "POST", { key, modifiers });
+        if (modifiers.length) clearPcMods();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function sendPcText(enter = false) {
+      const input = document.getElementById("pcTypeInput");
+      const text = input.value;
+      if (!text && !enter) return;
+      try {
+        await api("/api/pc/text", "POST", { text, enter });
+        input.value = "";
+        showToast(enter ? "PC 텍스트 입력 + Enter" : `PC 텍스트 입력 (${text.length}자)`, "info");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    (function initPcTouchpad() {
+      const pad = document.getElementById("pcTouchpad");
+      if (!pad) return;
+      const sensInput = document.getElementById("pcTouchSens");
+      if (sensInput) {
+        sensInput.value = String(pcTouchSens);
+        updatePcTouchSens(pcTouchSens);
+      }
+
+      let pendingDx = 0;
+      let pendingDy = 0;
+      let pendingScroll = 0;
+      let flushTimer = null;
+      let inFlight = false;
+
+      async function flushMove() {
+        flushTimer = null;
+        if (inFlight) {
+          if (pendingDx || pendingDy || pendingScroll) {
+            flushTimer = setTimeout(flushMove, 35);
+          }
+          return;
+        }
+        const dx = Math.round(pendingDx);
+        const dy = Math.round(pendingDy);
+        const scroll = Math.round(pendingScroll);
+        pendingDx -= dx;
+        pendingDy -= dy;
+        pendingScroll -= scroll;
+        if (!dx && !dy && !scroll) return;
+
+        inFlight = true;
+        try {
+          if (scroll) {
+            await api("/api/pc/mouse", "POST", { action: "scroll", delta: scroll });
+          } else {
+            await api("/api/pc/mouse", "POST", { action: "move", dx, dy });
+          }
+        } catch (_) {
+          // Avoid toast spam during continuous drag
+        } finally {
+          inFlight = false;
+          if (Math.abs(pendingDx) >= 1 || Math.abs(pendingDy) >= 1 || Math.abs(pendingScroll) >= 1) {
+            flushTimer = setTimeout(flushMove, 35);
+          }
+        }
+      }
+
+      function scheduleFlush() {
+        if (!flushTimer) flushTimer = setTimeout(flushMove, 35);
+      }
+
+      // Touch events (mobile: 1-finger move/tap/dbltap, 2-finger scroll/right-click)
+      let tStartTime = 0;
+      let tMoved = 0;
+      let tLastX = 0;
+      let tLastY = 0;
+      let tMaxFingers = 0;
+      let lastTapTime = 0;
+
+      pad.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        pad.classList.add("active");
+        tMaxFingers = Math.max(tMaxFingers, e.touches.length);
+        if (e.touches.length === 1) {
+          tStartTime = Date.now();
+          tMoved = 0;
+          tLastX = e.touches[0].clientX;
+          tLastY = e.touches[0].clientY;
+        } else if (e.touches.length >= 2) {
+          tLastX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          tLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        }
+      }, { passive: false });
+
+      pad.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && tMaxFingers === 1) {
+          const x = e.touches[0].clientX;
+          const y = e.touches[0].clientY;
+          const dx = x - tLastX;
+          const dy = y - tLastY;
+          tLastX = x;
+          tLastY = y;
+          tMoved += Math.hypot(dx, dy);
+          pendingDx += dx * pcTouchSens;
+          pendingDy += dy * pcTouchSens;
+          scheduleFlush();
+        } else if (e.touches.length >= 2) {
+          const y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          const dy = y - tLastY;
+          tLastY = y;
+          tMoved += Math.abs(dy);
+          pendingScroll += dy * 4.5;
+          scheduleFlush();
+        }
+      }, { passive: false });
+
+      pad.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        if (e.touches.length > 0) return;
+        pad.classList.remove("active");
+        const elapsed = Date.now() - tStartTime;
+        if (elapsed < 240 && tMoved < 10) {
+          if (tMaxFingers >= 2) {
+            pcMouseClick("right");
+          } else {
+            const now = Date.now();
+            if (now - lastTapTime < 280) {
+              lastTapTime = 0;
+              pcMouseDblClick();
+            } else {
+              lastTapTime = now;
+              pcMouseClick("left");
+            }
+          }
+        }
+        tMaxFingers = 0;
+      }, { passive: false });
+
+      // Mouse drag support for desktop browser testing
+      let mDown = false;
+      let mStart = 0;
+      let mMoved = 0;
+      let mLastX = 0;
+      let mLastY = 0;
+
+      pad.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        mDown = true;
+        mStart = Date.now();
+        mMoved = 0;
+        mLastX = e.clientX;
+        mLastY = e.clientY;
+        pad.classList.add("active");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!mDown) return;
+        const dx = e.clientX - mLastX;
+        const dy = e.clientY - mLastY;
+        mLastX = e.clientX;
+        mLastY = e.clientY;
+        mMoved += Math.hypot(dx, dy);
+        pendingDx += dx * pcTouchSens;
+        pendingDy += dy * pcTouchSens;
+        scheduleFlush();
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!mDown) return;
+        mDown = false;
+        pad.classList.remove("active");
+        if (Date.now() - mStart < 220 && mMoved < 6) {
+          pcMouseClick("left");
+        }
+      });
+
+      pad.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        pendingScroll += e.deltaY > 0 ? -120 : 120;
+        scheduleFlush();
+      }, { passive: false });
+    })();
 
     function refreshAll() {
       refreshStatus();

@@ -23,8 +23,18 @@ use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::LockWorkStation;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
-    VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_HWHEEL,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
+    MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+    MOUSE_EVENT_FLAGS, MOUSEINPUT, VIRTUAL_KEY, VK_BACK, VK_BROWSER_BACK, VK_BROWSER_FORWARD,
+    VK_BROWSER_REFRESH, VK_CAPITAL, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1,
+    VK_F10, VK_F11, VK_F12, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_HANGUL,
+    VK_HANJA, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
+    VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP, VK_MENU, VK_NEXT, VK_OEM_1, VK_OEM_2, VK_OEM_3, VK_OEM_4,
+    VK_OEM_5, VK_OEM_6, VK_OEM_7, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_PLUS,
+    VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SNAPSHOT, VK_SPACE, VK_TAB, VK_UP, VK_VOLUME_DOWN,
+    VK_VOLUME_MUTE, VK_VOLUME_UP,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -398,4 +408,312 @@ pub fn set_clipboard(text: &str) -> Result<usize, String> {
         res?;
     }
     Ok(text.chars().count())
+}
+
+fn send_inputs(inputs: &[INPUT]) -> Result<(), String> {
+    if inputs.is_empty() {
+        return Ok(());
+    }
+    unsafe {
+        let sent = SendInput(inputs, std::mem::size_of::<INPUT>() as i32);
+        if sent == 0 {
+            return Err("입력 전송에 실패했습니다 (UIPI 권한 제한 또는 시스템 거부).".into());
+        }
+    }
+    Ok(())
+}
+
+fn mouse_input(dx: i32, dy: i32, mouse_data: u32, flags: MOUSE_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx,
+                dy,
+                mouseData: mouse_data,
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    }
+}
+
+fn mouse_button_flags(button: &str) -> Result<(MOUSE_EVENT_FLAGS, MOUSE_EVENT_FLAGS), String> {
+    match button.trim().to_lowercase().as_str() {
+        "" | "left" | "l" => Ok((MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP)),
+        "right" | "r" => Ok((MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP)),
+        "middle" | "m" => Ok((MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP)),
+        other => Err(format!("지원하지 않는 마우스 버튼: {other}")),
+    }
+}
+
+pub fn mouse_action(
+    action: &str,
+    dx: i32,
+    dy: i32,
+    button: &str,
+    delta: i32,
+) -> Result<String, String> {
+    let act = action.trim().to_lowercase();
+    match act.as_str() {
+        "move" => {
+            let cx = dx.clamp(-2000, 2000);
+            let cy = dy.clamp(-2000, 2000);
+            if cx == 0 && cy == 0 {
+                return Ok("move".into());
+            }
+            send_inputs(&[mouse_input(cx, cy, 0, MOUSEEVENTF_MOVE)])?;
+            Ok("move".into())
+        }
+        "click" => {
+            let (down, up) = mouse_button_flags(button)?;
+            send_inputs(&[mouse_input(0, 0, 0, down), mouse_input(0, 0, 0, up)])?;
+            Ok("click".into())
+        }
+        "dblclick" | "double_click" | "doubleclick" => {
+            let (down, up) = mouse_button_flags(button)?;
+            let pair = [mouse_input(0, 0, 0, down), mouse_input(0, 0, 0, up)];
+            send_inputs(&pair)?;
+            thread::sleep(Duration::from_millis(25));
+            send_inputs(&pair)?;
+            Ok("dblclick".into())
+        }
+        "down" => {
+            let (down, _) = mouse_button_flags(button)?;
+            send_inputs(&[mouse_input(0, 0, 0, down)])?;
+            Ok("down".into())
+        }
+        "up" => {
+            let (_, up) = mouse_button_flags(button)?;
+            send_inputs(&[mouse_input(0, 0, 0, up)])?;
+            Ok("up".into())
+        }
+        "scroll" | "wheel" => {
+            let mut inputs = Vec::with_capacity(2);
+            let vdelta = if delta != 0 { delta } else { dy };
+            if vdelta != 0 {
+                let clamped = vdelta.clamp(-2400, 2400);
+                inputs.push(mouse_input(0, 0, clamped as u32, MOUSEEVENTF_WHEEL));
+            }
+            if dx != 0 {
+                let clamped = dx.clamp(-2400, 2400);
+                inputs.push(mouse_input(0, 0, clamped as u32, MOUSEEVENTF_HWHEEL));
+            }
+            if !inputs.is_empty() {
+                send_inputs(&inputs)?;
+            }
+            Ok("scroll".into())
+        }
+        _ => Err(format!("지원하지 않는 마우스 동작: {action}")),
+    }
+}
+
+fn is_extended_vk(vk: VIRTUAL_KEY) -> bool {
+    matches!(
+        vk,
+        VK_UP
+            | VK_DOWN
+            | VK_LEFT
+            | VK_RIGHT
+            | VK_INSERT
+            | VK_DELETE
+            | VK_HOME
+            | VK_END
+            | VK_PRIOR
+            | VK_NEXT
+            | VK_LWIN
+            | VK_SNAPSHOT
+    )
+}
+
+fn key_input(vk: VIRTUAL_KEY, key_up: bool) -> INPUT {
+    let mut flags = KEYBD_EVENT_FLAGS(0);
+    if is_extended_vk(vk) {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    if key_up {
+        flags |= KEYEVENTF_KEYUP;
+    }
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    }
+}
+
+fn parse_vk(name: &str) -> Result<VIRTUAL_KEY, String> {
+    let k = name.trim().to_lowercase();
+    let vk = match k.as_str() {
+        "ctrl" | "control" => VK_CONTROL,
+        "shift" => VK_SHIFT,
+        "alt" | "menu" => VK_MENU,
+        "win" | "meta" | "super" | "cmd" => VK_LWIN,
+        "enter" | "return" => VK_RETURN,
+        "esc" | "escape" => VK_ESCAPE,
+        "tab" => VK_TAB,
+        "space" | "spacebar" | " " => VK_SPACE,
+        "backspace" | "bs" => VK_BACK,
+        "delete" | "del" => VK_DELETE,
+        "insert" | "ins" => VK_INSERT,
+        "home" => VK_HOME,
+        "end" => VK_END,
+        "pageup" | "pgup" => VK_PRIOR,
+        "pagedown" | "pgdn" => VK_NEXT,
+        "up" | "arrowup" => VK_UP,
+        "down" | "arrowdown" => VK_DOWN,
+        "left" | "arrowleft" => VK_LEFT,
+        "right" | "arrowright" => VK_RIGHT,
+        "f1" => VK_F1,
+        "f2" => VK_F2,
+        "f3" => VK_F3,
+        "f4" => VK_F4,
+        "f5" => VK_F5,
+        "f6" => VK_F6,
+        "f7" => VK_F7,
+        "f8" => VK_F8,
+        "f9" => VK_F9,
+        "f10" => VK_F10,
+        "f11" => VK_F11,
+        "f12" => VK_F12,
+        "printscreen" | "prtsc" => VK_SNAPSHOT,
+        "capslock" => VK_CAPITAL,
+        "hangul" | "ime" | "kor" => VK_HANGUL,
+        "hanja" => VK_HANJA,
+        "volumeup" | "volup" => VK_VOLUME_UP,
+        "volumedown" | "voldown" => VK_VOLUME_DOWN,
+        "mute" => VK_VOLUME_MUTE,
+        "playpause" => VK_MEDIA_PLAY_PAUSE,
+        "next" => VK_MEDIA_NEXT_TRACK,
+        "prev" | "previous" => VK_MEDIA_PREV_TRACK,
+        "stop" => VK_MEDIA_STOP,
+        "back" | "browser_back" => VK_BROWSER_BACK,
+        "forward" | "browser_forward" => VK_BROWSER_FORWARD,
+        "refresh" | "browser_refresh" => VK_BROWSER_REFRESH,
+        "-" | "minus" => VK_OEM_MINUS,
+        "=" | "equal" | "plus" => VK_OEM_PLUS,
+        "[" => VK_OEM_4,
+        "]" => VK_OEM_6,
+        "\\" => VK_OEM_5,
+        ";" => VK_OEM_1,
+        "'" => VK_OEM_7,
+        "," => VK_OEM_COMMA,
+        "." => VK_OEM_PERIOD,
+        "/" => VK_OEM_2,
+        "`" => VK_OEM_3,
+        s if s.len() == 1 => {
+            let ch = s.chars().next().unwrap();
+            if ch.is_ascii_alphabetic() {
+                VIRTUAL_KEY(ch.to_ascii_uppercase() as u16)
+            } else if ch.is_ascii_digit() {
+                VIRTUAL_KEY(ch as u16)
+            } else {
+                return Err(format!("지원하지 않는 키: {name}"));
+            }
+        }
+        _ => return Err(format!("지원하지 않는 키: {name}")),
+    };
+    Ok(vk)
+}
+
+pub fn key_action(key: &str, modifiers: &[String]) -> Result<String, String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return Err("키 이름이 비어 있습니다.".into());
+    }
+
+    let mut vks: Vec<VIRTUAL_KEY> = Vec::new();
+    for m in modifiers {
+        let mt = m.trim();
+        if !mt.is_empty() {
+            vks.push(parse_vk(mt)?);
+        }
+    }
+
+    if trimmed.contains('+') && trimmed.len() > 1 {
+        for part in trimmed.split('+') {
+            let pt = part.trim();
+            if !pt.is_empty() {
+                vks.push(parse_vk(pt)?);
+            }
+        }
+    } else {
+        vks.push(parse_vk(trimmed)?);
+    }
+
+    if vks.is_empty() {
+        return Err("유효한 키가 없습니다.".into());
+    }
+
+    let mut inputs = Vec::with_capacity(vks.len() * 2);
+    for &vk in &vks {
+        inputs.push(key_input(vk, false));
+    }
+    for &vk in vks.iter().rev() {
+        inputs.push(key_input(vk, true));
+    }
+
+    send_inputs(&inputs)?;
+    Ok(trimmed.to_string())
+}
+
+pub fn type_text(text: &str, press_enter: bool) -> Result<usize, String> {
+    let char_count = text.chars().count();
+    if char_count > 4096 {
+        return Err("한 번에 최대 4096자까지 입력할 수 있습니다.".into());
+    }
+
+    let mut inputs: Vec<INPUT> = Vec::with_capacity(text.len() * 2 + 2);
+    for ch in text.chars() {
+        match ch {
+            '\r' => continue,
+            '\n' => {
+                inputs.push(key_input(VK_RETURN, false));
+                inputs.push(key_input(VK_RETURN, true));
+            }
+            '\t' => {
+                inputs.push(key_input(VK_TAB, false));
+                inputs.push(key_input(VK_TAB, true));
+            }
+            _ => {
+                let mut buf = [0u16; 2];
+                for &unit in ch.encode_utf16(&mut buf).iter() {
+                    inputs.push(INPUT {
+                        r#type: INPUT_KEYBOARD,
+                        Anonymous: INPUT_0 {
+                            ki: KEYBDINPUT {
+                                wVk: VIRTUAL_KEY(0),
+                                wScan: unit,
+                                dwFlags: KEYEVENTF_UNICODE,
+                                ..Default::default()
+                            },
+                        },
+                    });
+                    inputs.push(INPUT {
+                        r#type: INPUT_KEYBOARD,
+                        Anonymous: INPUT_0 {
+                            ki: KEYBDINPUT {
+                                wVk: VIRTUAL_KEY(0),
+                                wScan: unit,
+                                dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                                ..Default::default()
+                            },
+                        },
+                    });
+                }
+            }
+        }
+    }
+
+    if press_enter {
+        inputs.push(key_input(VK_RETURN, false));
+        inputs.push(key_input(VK_RETURN, true));
+    }
+
+    send_inputs(&inputs)?;
+    Ok(char_count)
 }

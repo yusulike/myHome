@@ -71,6 +71,9 @@ myHome은 두 개의 HTTP REST API 계층을 제공합니다.
 | `POST` | `/api/pc/url` | PC 기본 브라우저에서 URL 열기 (`http://`, `https://`만 허용) | `{"url": "https://..."}` |
 | `POST` | `/api/pc/app` | 에이전트에 등록된 앱 프리셋 실행 | `{"preset": "chrome"}` |
 | `POST` | `/api/pc/clipboard` | 텍스트를 PC Windows 클립보드에 복사 | `{"text": "복사할 텍스트"}` |
+| `POST` | `/api/pc/mouse` | Win32 `SendInput` 마우스 이동·클릭·더블클릭·휠 스크롤 | `{"action": "move"\|"click"\|"dblclick"\|"down"\|"up"\|"scroll", "dx": 10, "dy": -5, "button": "left"\|"right"\|"middle", "delta": 120}` |
+| `POST` | `/api/pc/key` | 특수키 및 단축키 조합 전송 | `{"key": "enter"\|"ctrl+c"\|"alt+tab"\|"hangul", "modifiers": ["ctrl"]}` |
+| `POST` | `/api/pc/text` | 유니코드 텍스트 직접 타이핑 (`KEYEVENTF_UNICODE`, 한글/영문 지원) | `{"text": "안녕하세요", "enter": true}` |
 
 ---
 
@@ -92,6 +95,9 @@ myHome은 두 개의 HTTP REST API 계층을 제공합니다.
 | `POST` | `/api/util/url` | 필수 | `{"url": "https://..."}` |
 | `POST` | `/api/util/app` | 필수 | `{"preset": "chrome" \| "explorer" \| "notepad" \| "terminal" \| "calc" \| "vscode"}` |
 | `POST` | `/api/util/clipboard` | 필수 | `{"text": "..."}` |
+| `POST` | `/api/input/mouse` | 필수 | `{"action": "move" \| "click" \| "dblclick" \| "down" \| "up" \| "scroll", "dx": 0, "dy": 0, "button": "left", "delta": 0}` |
+| `POST` | `/api/input/key` | 필수 | `{"key": "enter" \| "ctrl+c" \| "alt+tab", "modifiers": []}` |
+| `POST` | `/api/input/text` | 필수 | `{"text": "...", "enter": false}` (최대 4096자) |
 
 ### 응답 예시 (`GET /api/status`)
 
