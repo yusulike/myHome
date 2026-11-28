@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,90 @@ except ImportError:
     AndroidTVRemote = None  # type: ignore[assignment]
     CannotConnect = Exception  # type: ignore[assignment,misc]
     InvalidAuth = Exception  # type: ignore[assignment,misc]
+
+try:
+    from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
+except ImportError:
+    IPVersion = None  # type: ignore[assignment]
+    ServiceBrowser = None  # type: ignore[assignment]
+    ServiceListener = object  # type: ignore[assignment,misc]
+    Zeroconf = None  # type: ignore[assignment]
+
+
+def discover_android_tvs(timeout: float = 3.5) -> list[dict[str, Any]]:
+    """mDNS(_androidtvremote2._tcp.local. 및 보조 _googlecast._tcp.local.)로 LAN 내 Android TV/Shield를 탐색합니다."""
+    if Zeroconf is None or ServiceBrowser is None:
+        raise RuntimeError("zeroconf 패키지가 설치되어 있지 않습니다.")
+
+    found: dict[str, dict[str, Any]] = {}
+    lock = threading.Lock()
+
+    class _Listener(ServiceListener):  # type: ignore[misc]
+        def add_service(self, zc: Any, service_type: str, name: str) -> None:
+            self._record(zc, service_type, name)
+
+        def update_service(self, zc: Any, service_type: str, name: str) -> None:
+            self._record(zc, service_type, name)
+
+        def remove_service(self, zc: Any, service_type: str, name: str) -> None:
+            pass
+
+        def _record(self, zc: Any, service_type: str, name: str) -> None:
+            try:
+                info = zc.get_service_info(service_type, name, timeout=1500)
+                if not info:
+                    return
+                addrs = info.parsed_addresses(IPVersion.V4Only) if IPVersion else info.parsed_addresses()
+                if not addrs:
+                    return
+                host = addrs[0]
+                props: dict[str, str] = {}
+                for k, v in (info.properties or {}).items():
+                    ks = k.decode("utf-8", errors="ignore") if isinstance(k, bytes) else str(k)
+                    vs = v.decode("utf-8", errors="ignore") if isinstance(v, bytes) else str(v)
+                    props[ks] = vs
+
+                if service_type == "_androidtvremote2._tcp.local.":
+                    display = name.split("._androidtvremote2", 1)[0].strip() or host
+                    entry = {
+                        "name": display,
+                        "host": host,
+                        "port": info.port or 6466,
+                        "model": props.get("md") or "Android TV",
+                        "source": "remote_v2",
+                    }
+                    with lock:
+                        found[host] = entry
+                elif service_type == "_googlecast._tcp.local.":
+                    model = props.get("md", "")
+                    if not any(tok in model.upper() for tok in ("SHIELD", "ANDROID TV", "GOOGLE TV", "CHROMECAST")):
+                        return
+                    display = props.get("fn") or name.split("._googlecast", 1)[0].strip() or host
+                    with lock:
+                        if host not in found:
+                            found[host] = {
+                                "name": display,
+                                "host": host,
+                                "port": 6466,
+                                "model": model or "Android TV",
+                                "source": "cast",
+                            }
+            except Exception:
+                pass
+
+    zc = Zeroconf()
+    try:
+        listener = _Listener()
+        ServiceBrowser(zc, "_androidtvremote2._tcp.local.", listener)
+        ServiceBrowser(zc, "_googlecast._tcp.local.", listener)
+        time.sleep(max(1.0, float(timeout)))
+    finally:
+        try:
+            zc.close()
+        except Exception:
+            pass
+
+    return sorted(found.values(), key=lambda d: (d["source"] != "remote_v2", d["name"].lower()))
 
 
 class ShieldATVRemote:

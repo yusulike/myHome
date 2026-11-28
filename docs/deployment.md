@@ -60,13 +60,13 @@ services:
 
 서버 시작 시 `환경변수 > config.json > 코드 기본값` 순으로 적용됩니다.
 
-| 환경변수 | 기본값 | 설명 |
-|---|---|---|
-| `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | NVIDIA Shield TV IP 및 ADB 포트 |
-| `NEST_HOST` / `NEST_PORT` / `NEST_NAME` | `""` / `8009` / `""` | Google Nest Hub 주소 및 이름 |
-| `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | Windows PC IP, 에이전트 포트, WoL MAC 주소 |
-| `PC_TOKEN` | `""` | PC 에이전트 인증 토큰 (미지정 시 웹 UI에서 등록해 `config.json`에 저장) |
-| `ADB_PATH` | 자동 탐색 | 커스텀 `adb` 바이너리 경로 |
+| 환경변수 | 기본값 | 자동 검색 | 설명 |
+|---|---|---|---|
+| `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
+| `NEST_HOST` / `NEST_PORT` / `NEST_NAME` | `""` / `8009` / `""` | 지원 (mDNS) | Google Nest Hub 주소 및 이름 *(웹 UI Nest 탭 탐색 가능)* |
+| `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
+| `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트에서 복사해 웹 UI 또는 환경변수로 등록)* |
+| `ADB_PATH` | 자동 탐색 | 자동 탐색 | 커스텀 `adb` 바이너리 경로 |
 
 ### 2.3 배포 및 재빌드 절차
 

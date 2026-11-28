@@ -64,12 +64,12 @@ docker compose up -d --build
 docker compose ps
 ```
 
-| 환경변수 | 기본값 | 설명 |
-|---|---|---|
-| `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | NVIDIA Shield TV IP 및 ADB 포트 |
-| `NEST_HOST` / `NEST_PORT` | `""` / `8009` | Google Nest Hub IP 및 Cast 포트 |
-| `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | Windows PC IP, 에이전트 포트, WoL MAC 주소 |
-| `PC_TOKEN` | `""` | PC 에이전트 인증 토큰 (웹 UI에서도 등록 가능) |
+| 환경변수 | 기본값 | 자동 검색 | 설명 |
+|---|---|---|---|
+| `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
+| `NEST_HOST` / `NEST_PORT` | `""` / `8009` | 지원 (mDNS) | Google Nest Hub IP 및 Cast 포트 *(웹 UI Nest 탭 탐색 가능)* |
+| `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
+| `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트 창에서 복사해 웹 UI 또는 환경변수로 등록)* |
 
 mDNS 기기 탐색, Nest TTS/알림판 역접속, Wake-on-LAN 브로드캐스트를 위해 `network_mode: host`를 사용합니다. 런타임 설정(`config.json`)과 인증서(`.atv_certs/`, `.adb_keys/`)는 볼륨으로 유지됩니다.
 

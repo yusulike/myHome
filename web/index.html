@@ -823,14 +823,20 @@
 
         <!-- Shield Tab 3: Connection & Remote v2 Pairing -->
         <div id="tab-shield-conn" class="tab-pane">
-          <div class="label">Shield IP & ADB 연결 (개발 기능)</div>
+          <div class="label">Shield 자동 검색 & 연결</div>
           <div class="input-row">
-            <input id="hostInput" type="text" placeholder="192.168.0.9" />
+            <select id="shieldSelect" onchange="onSelectShieldDevice()">
+              <option value="">탐색된 Android TV...</option>
+            </select>
+            <button onclick="discoverShield()">LAN 기기 탐색</button>
+          </div>
+          <div class="input-row">
+            <input id="hostInput" type="text" placeholder="192.168.1.10" />
             <button onclick="connectShield()">ADB 연결</button>
             <button onclick="refreshStatus()">새로고침</button>
           </div>
 
-          <div class="label">Android TV Remote v2 페어링 (고속 키 입력)</div>
+          <div class="label">Android TV Remote v2 페어링 (기본 리모컨)</div>
           <div class="input-row">
             <button class="btn-shield" onclick="startAtvPair()">페어링 시작 (TV에 PIN 표시)</button>
             <button onclick="connectAtv()">v2 재연결</button>
@@ -979,7 +985,7 @@
             <select id="nestSelect" onchange="onSelectNestDevice()" style="max-width: 185px;">
               <option value="">탐색된 기기...</option>
             </select>
-            <input id="nestHostInput" type="text" placeholder="192.168.0.30" />
+            <input id="nestHostInput" type="text" placeholder="192.168.1.20" />
             <button class="btn-nest" onclick="connectNest()">연결</button>
           </div>
           <div class="row row-2">
@@ -1078,9 +1084,16 @@
 
         <!-- PC Tab 3: Config -->
         <div id="tab-pc-cfg" class="tab-pane">
+          <div class="label">LAN PC 에이전트 자동 검색 (IP · MAC 자동 입력)</div>
+          <div class="input-row">
+            <select id="pcSelect" onchange="onSelectPcDevice()">
+              <option value="">탐색된 PC 에이전트...</option>
+            </select>
+            <button onclick="discoverPc()">PC 에이전트 탐색</button>
+          </div>
           <div class="label">PC 에이전트 주소 & 포트</div>
           <div class="input-row">
-            <input id="pcHostInput" type="text" placeholder="192.168.0.10" />
+            <input id="pcHostInput" type="text" placeholder="192.168.1.30" />
             <input id="pcPortInput" type="number" placeholder="8766" style="max-width: 110px;" />
           </div>
           <div class="label">Wake-on-LAN MAC 주소</div>
@@ -1429,6 +1442,61 @@
         document.getElementById("nestErrNote").style.display = "block";
         document.getElementById("nestErrNote").textContent = err.message;
       }
+    }
+
+    async function discoverShield() {
+      showToast("LAN에서 Android TV / Shield 탐색 중...", "info");
+      try {
+        const res = await api("/api/shield/discover");
+        const sel = document.getElementById("shieldSelect");
+        sel.innerHTML = `<option value="">탐색된 Android TV (${res.devices.length})</option>`;
+        for (const d of res.devices) {
+          const opt = document.createElement("option");
+          opt.value = JSON.stringify({ host: d.host, name: d.name });
+          opt.textContent = `${d.name} (${d.host})`;
+          sel.appendChild(opt);
+        }
+        showToast(`${res.devices.length}대 Android TV 발견`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function onSelectShieldDevice() {
+      const val = document.getElementById("shieldSelect").value;
+      if (!val) return;
+      const dev = JSON.parse(val);
+      document.getElementById("hostInput").value = dev.host;
+      showToast(`Shield IP 선택됨: ${dev.host} (페어링 시작 또는 연결을 누르세요)`);
+    }
+
+    async function discoverPc() {
+      showToast("LAN에서 PC 에이전트 탐색 중...", "info");
+      try {
+        const res = await api("/api/pc/discover");
+        const sel = document.getElementById("pcSelect");
+        sel.innerHTML = `<option value="">탐색된 PC 에이전트 (${res.devices.length})</option>`;
+        for (const d of res.devices) {
+          const opt = document.createElement("option");
+          opt.value = JSON.stringify({ host: d.host, port: d.port, mac: d.mac || "" });
+          const macLabel = d.mac ? ` / ${d.mac}` : "";
+          opt.textContent = `${d.host}:${d.port}${macLabel}`;
+          sel.appendChild(opt);
+        }
+        showToast(`${res.devices.length}대 PC 에이전트 발견`);
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function onSelectPcDevice() {
+      const val = document.getElementById("pcSelect").value;
+      if (!val) return;
+      const dev = JSON.parse(val);
+      document.getElementById("pcHostInput").value = dev.host;
+      document.getElementById("pcPortInput").value = dev.port || 8766;
+      if (dev.mac) document.getElementById("pcMacInput").value = dev.mac;
+      showToast(`PC 선택됨: ${dev.host}${dev.mac ? ` (MAC ${dev.mac})` : ""}`);
     }
 
     async function discoverNest() {

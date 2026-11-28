@@ -18,8 +18,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 from nest_cast import DEFAULT_CAST_PORT, NestCastController, get_lan_ip
-from pc_control import DEFAULT_PC_PORT, PCController
-from shield_atv_remote import ShieldATVRemote
+from pc_control import DEFAULT_PC_PORT, PCController, discover_pc_agents
+from shield_atv_remote import ShieldATVRemote, discover_android_tvs
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -349,9 +349,25 @@ def make_handler(
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
+            if path == "/api/shield/discover":
+                try:
+                    devices = discover_android_tvs(timeout=3.5)
+                    self._send_json({"ok": True, "devices": devices})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
             if path == "/api/nest/discover":
                 try:
                     devices = nest.discover(timeout=4.0)
+                    self._send_json({"ok": True, "devices": devices})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/pc/discover":
+                try:
+                    devices = discover_pc_agents(port=pc.port, host_hint=pc.host)
                     self._send_json({"ok": True, "devices": devices})
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)

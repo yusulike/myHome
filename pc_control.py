@@ -3,14 +3,107 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import os
 import re
 import socket
+import subprocess
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 DEFAULT_PC_PORT = 8766
+
+
+def _detect_local_ip(target_hint: str = "") -> str:
+    probe_target = target_hint if (target_hint and re.match(r"^\d+\.\d+\.\d+\.\d+$", target_hint)) else "8.8.8.8"
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect((probe_target, 80))
+            return sock.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def _lookup_arp_mac(ip: str) -> str:
+    """로컬 ARP 테이블에서 IP에 해당하는 MAC 주소를 조회합니다 (Linux /proc/net/arp, Windows arp -a)."""
+    proc_arp = Path("/proc/net/arp")
+    if proc_arp.exists():
+        try:
+            for line in proc_arp.read_text(encoding="utf-8", errors="ignore").splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 4 and parts[0] == ip and parts[3] != "00:00:00:00:00:00":
+                    return parts[3].upper().replace(":", "-")
+        except Exception:
+            pass
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["arp", "-a", ip],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                encoding="utf-8",
+                errors="ignore",
+            )
+            m = re.search(r"([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})", res.stdout)
+            if m:
+                return m.group(1).upper()
+        except Exception:
+            pass
+    return ""
+
+
+def _probe_pc_agent(ip: str, port: int, timeout: float) -> dict[str, Any] | None:
+    try:
+        with socket.create_connection((ip, port), timeout=timeout):
+            pass
+    except OSError:
+        return None
+
+    url = f"http://{ip}:{port}/api/health"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=max(timeout, 0.8)) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            data = json.loads(raw)
+            if not data.get("ok") or data.get("service") != "myhome-pc-agent":
+                return None
+            return {
+                "host": ip,
+                "port": port,
+                "mac": _lookup_arp_mac(ip),
+                "version": str(data.get("version") or ""),
+                "service": "myhome-pc-agent",
+            }
+    except Exception:
+        return None
+
+
+def discover_pc_agents(
+    port: int = DEFAULT_PC_PORT,
+    host_hint: str = "",
+    timeout: float = 0.35,
+) -> list[dict[str, Any]]:
+    """같은 LAN /24 서브넷에서 myhome-pc-agent(:8766)를 고속 탐색하고 ARP 테이블에서 MAC 주소를 추출합니다."""
+    base_ip = host_hint.strip() if re.match(r"^\d+\.\d+\.\d+\.\d+$", (host_hint or "").strip()) else _detect_local_ip()
+    if not base_ip or not re.match(r"^\d+\.\d+\.\d+\.\d+$", base_ip):
+        return []
+
+    prefix = ".".join(base_ip.split(".")[:3])
+    candidates = [f"{prefix}.{i}" for i in range(1, 255)]
+    results: list[dict[str, Any]] = []
+
+    with ThreadPoolExecutor(max_workers=64) as pool:
+        futs = [pool.submit(_probe_pc_agent, ip, int(port), timeout) for ip in candidates]
+        for fut in as_completed(futs):
+            item = fut.result()
+            if item:
+                results.append(item)
+
+    return sorted(results, key=lambda d: tuple(int(p) for p in d["host"].split(".")))
 
 
 def normalize_mac(mac: str) -> str:

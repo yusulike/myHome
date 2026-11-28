@@ -14,6 +14,7 @@ myHome은 두 개의 HTTP REST API 계층을 제공합니다.
 
 | Method | Path | 설명 | 요청 Body (JSON) |
 |---|---|---|---|
+| `GET` | `/api/shield/discover` | mDNS(`_androidtvremote2._tcp.local.` / `_googlecast._tcp.local.`)로 LAN 내 Shield/Android TV 자동 탐색 | - |
 | `GET` | `/api/status` | Shield ADB/Remote v2 연결 상태, 모델, 화면 상태, 실행 중 앱, 프리셋 목록 조회 | - |
 | `POST` | `/api/connect` | Shield ADB 연결 및 설정 저장 (Remote v2 자동 연결 시도) | `{"host": "192.168.1.10", "port": 5555}` |
 | `POST` | `/api/key` | 리모컨 키 입력 전송 (Remote v2 우선, 미연결 시 ADB 폴백) | `{"key": "home", "force_adb": false}` |
@@ -60,6 +61,7 @@ myHome은 두 개의 HTTP REST API 계층을 제공합니다.
 
 | Method | Path | 설명 | 요청 Body (JSON) |
 |---|---|---|---|
+| `GET` | `/api/pc/discover` | LAN `/24` 서브넷에서 `myhome-pc-agent`(:8766) 탐색 및 ARP 테이블에서 MAC 주소 자동 추출 | - |
 | `GET` | `/api/pc/status` | PC 온라인 상태, 호스트명, CPU/RAM, 가동시간, 볼륨, 앱 프리셋 조회 | - |
 | `POST` | `/api/pc/config` | PC IP·포트·MAC·에이전트 토큰 설정 및 `config.json` 저장 | `{"host": "192.168.1.30", "port": 8766, "mac": "AA-BB-CC-DD-EE-FF", "token": "<TOKEN>"}` |
 | `POST` | `/api/pc/wol` | 설정된 MAC 주소로 Wake-on-LAN 매직 패킷 전송 | `{}` |
