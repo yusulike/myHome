@@ -56,10 +56,9 @@ pip install -r requirements.txt
 
 ### 2. 홈서버 Docker 배포
 
-`config.example.json`을 복사해 `config.json`을 만든 뒤, `docker-compose.yml`의 IP/MAC 값을 본인 LAN 환경에 맞게 수정하거나 환경변수로 지정해 실행합니다.
+Docker Compose는 `./data:/app/data` 디렉터리를 볼륨으로 마운트하고 `DATA_DIR=/app/data`를 설정합니다. 최초 실행 시 `./data/config.json`이 없으면 `config.example.json`에서 자동으로 초기화되므로 별도 복사 없이 바로 실행할 수 있습니다.
 
 ```bash
-cp config.example.json config.json  # 비밀번호·토큰이 저장되는 로컬 설정 (Git 추적 제외)
 export PC_MAC=AA-BB-CC-DD-EE-FF
 docker compose up -d --build
 docker compose ps
@@ -67,6 +66,9 @@ docker compose ps
 
 | 환경변수 | 기본값 | 자동 검색 | 설명 |
 |---|---|---|---|
+| `DATA_DIR` | *(미설정)* | - | `config.json`이 저장될 데이터 디렉터리 *(Docker 기본값: `/app/data`)* |
+| `CONFIG_PATH` | *(미설정)* | - | 설정 파일 명시적 경로 *(설정 시 `DATA_DIR`보다 우선)* |
+| `MYHOME_TOKEN` | `""` *(비활성)* | 미지원 | 웹 API(`/api/*`) 선택적 인증 토큰 *(설정 시 `Authorization: Bearer`, `X-MyHome-Token`, Basic 인증 요구)* |
 | `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
 | `KODI_HOST` / `KODI_PORT` | `""` (Shield IP 폴백) / `8080` | Shield IP 자동 사용 | Kodi HTTP JSON-RPC 주소 및 포트 *(비워두면 `SHIELD_HOST` 사용)* |
 | `KODI_USER` / `KODI_PASSWORD` | `kodi` / `""` | 미지원 | Kodi HTTP 원격 제어 Basic Auth 계정 *(Kodi 설정 → 서비스 → 제어)* |
@@ -74,7 +76,7 @@ docker compose ps
 | `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
 | `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트 창에서 복사해 웹 UI 또는 환경변수로 등록)* |
 
-mDNS 기기 탐색, Nest TTS/알림판 역접속, Wake-on-LAN 브로드캐스트를 위해 `network_mode: host`를 사용합니다. 런타임 설정(`config.json`)과 인증서(`.atv_certs/`, `.adb_keys/`)는 볼륨으로 유지됩니다. `config.json`에는 Kodi 비밀번호와 PC 토큰이 평문으로 저장되므로 Git에 커밋하지 마세요.
+mDNS 기기 탐색, Nest TTS/알림판 역접속, Wake-on-LAN 브로드캐스트를 위해 `network_mode: host`를 사용합니다. 런타임 설정(`./data/config.json`)과 인증서(`.atv_certs/`, `.adb_keys/`)는 볼륨으로 유지됩니다. `data/`와 `config.json`에는 Kodi 비밀번호와 PC 토큰이 평문으로 저장되므로 Git에 커밋하지 마세요.
 
 ### 3. Windows PC 클라이언트 빌드 (`pc-agent`) *(선택 — Windows PC 제어 사용 시)*
 

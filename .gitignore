@@ -8,6 +8,7 @@ __pycache__/
 
 # Local session / credential files
 config.json
+data/
 .atv_certs/
 .adb_keys/
 cp_tv_session.json

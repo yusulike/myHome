@@ -76,8 +76,8 @@ fn ct_eq(a: &str, b: &str) -> bool {
     diff == 0
 }
 
-fn is_authorized(req: &Request, expected_token: &str) -> bool {
-    for h in req.headers() {
+fn is_authorized_headers(headers: &[Header], expected_token: &str) -> bool {
+    for h in headers {
         if h.field.equiv("Authorization") {
             let val = h.value.as_str().trim();
             if let Some(tok) = val.strip_prefix("Bearer ") {
@@ -95,6 +95,10 @@ fn is_authorized(req: &Request, expected_token: &str) -> bool {
     false
 }
 
+fn is_authorized(req: &Request, expected_token: &str) -> bool {
+    is_authorized_headers(req.headers(), expected_token)
+}
+
 fn respond_json(req: Request, status: u16, body: Value) {
     let payload = body.to_string();
     let mut resp = Response::from_string(payload).with_status_code(status);
@@ -109,9 +113,9 @@ fn respond_json(req: Request, status: u16, body: Value) {
 
 const MAX_JSON_BODY_BYTES: u64 = 64 * 1024;
 
-fn read_json_body(req: &mut Request) -> Result<Value, String> {
+fn read_json_from_reader<R: Read>(reader: R) -> Result<Value, String> {
     let mut raw = String::new();
-    req.as_reader()
+    reader
         .take(MAX_JSON_BODY_BYTES + 1)
         .read_to_string(&mut raw)
         .map_err(|e| format!("요청 본문 읽기 실패: {e}"))?;
@@ -122,6 +126,10 @@ fn read_json_body(req: &mut Request) -> Result<Value, String> {
         return Ok(json!({}));
     }
     serde_json::from_str(&raw).map_err(|e| format!("JSON 파싱 실패: {e}"))
+}
+
+fn read_json_body(req: &mut Request) -> Result<Value, String> {
+    read_json_from_reader(req.as_reader())
 }
 
 fn handle_request(
@@ -252,5 +260,159 @@ fn handle_request(
     match result {
         Ok(val) => respond_json(req, 200, val),
         Err(err) => respond_json(req, 400, json!({ "ok": false, "error": err })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn make_header(name: &str, value: &str) -> Header {
+        Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("valid header")
+    }
+
+    #[test]
+    fn ct_eq_equal_strings() {
+        assert!(ct_eq("secret-token-123", "secret-token-123"));
+        assert!(ct_eq("a", "a"));
+    }
+
+    #[test]
+    fn ct_eq_unequal_same_length_strings() {
+        assert!(!ct_eq("secret-token-123", "secret-token-124"));
+        assert!(!ct_eq("abcdef", "ABCDEF"));
+    }
+
+    #[test]
+    fn ct_eq_different_length_strings() {
+        assert!(!ct_eq("short", "shorter"));
+        assert!(!ct_eq("nonempty", ""));
+        assert!(!ct_eq("", "nonempty"));
+    }
+
+    #[test]
+    fn ct_eq_empty_strings() {
+        assert!(ct_eq("", ""));
+    }
+
+    #[test]
+    fn is_authorized_valid_bearer() {
+        let headers = vec![make_header("Authorization", "Bearer my-secret")];
+        assert!(is_authorized_headers(&headers, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_valid_bearer_with_whitespace() {
+        let headers = vec![make_header("Authorization", "  Bearer   my-secret  ")];
+        assert!(is_authorized_headers(&headers, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_wrong_token() {
+        let headers = vec![make_header("Authorization", "Bearer wrong-secret")];
+        assert!(!is_authorized_headers(&headers, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_missing_header() {
+        let headers: Vec<Header> = vec![make_header("Content-Type", "application/json")];
+        assert!(!is_authorized_headers(&headers, "my-secret"));
+        assert!(!is_authorized_headers(&[], "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_non_bearer_scheme() {
+        let headers = vec![make_header("Authorization", "Basic my-secret")];
+        assert!(!is_authorized_headers(&headers, "my-secret"));
+
+        let headers_lower = vec![make_header("Authorization", "bearer my-secret")];
+        assert!(!is_authorized_headers(&headers_lower, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_case_insensitive_header_name() {
+        let headers = vec![make_header("authorization", "Bearer my-secret")];
+        assert!(is_authorized_headers(&headers, "my-secret"));
+
+        let x_headers = vec![make_header("x-agent-token", "my-secret")];
+        assert!(is_authorized_headers(&x_headers, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_x_agent_token_wrong_and_valid() {
+        let valid = vec![make_header("X-Agent-Token", "my-secret")];
+        assert!(is_authorized_headers(&valid, "my-secret"));
+
+        let wrong = vec![make_header("X-Agent-Token", "other")];
+        assert!(!is_authorized_headers(&wrong, "my-secret"));
+    }
+
+    #[test]
+    fn is_authorized_empty_configured_token_behavior() {
+        assert!(!is_authorized_headers(&[], ""));
+
+        // Leading/trailing trim turns "Bearer " into "Bearer", so strip_prefix("Bearer ") fails.
+        let bearer_empty = vec![make_header("Authorization", "Bearer ")];
+        assert!(!is_authorized_headers(&bearer_empty, ""));
+
+        // X-Agent-Token trims to "" which matches expected_token == "".
+        let x_empty = vec![make_header("X-Agent-Token", "")];
+        assert!(is_authorized_headers(&x_empty, ""));
+    }
+
+    #[test]
+    fn read_json_valid_within_limit() {
+        let data = br#"{"action":"mute","level":42}"#;
+        let parsed = read_json_from_reader(Cursor::new(&data[..])).expect("valid JSON");
+        assert_eq!(parsed, json!({ "action": "mute", "level": 42 }));
+    }
+
+    #[test]
+    fn read_json_empty_or_whitespace_returns_empty_object() {
+        let empty = read_json_from_reader(Cursor::new(b"" as &[u8])).expect("empty body");
+        assert_eq!(empty, json!({}));
+
+        let ws = read_json_from_reader(Cursor::new(b"   \r\n\t " as &[u8])).expect("whitespace body");
+        assert_eq!(ws, json!({}));
+    }
+
+    #[test]
+    fn read_json_invalid_json_returns_error() {
+        let err = read_json_from_reader(Cursor::new(b"{not valid json" as &[u8]))
+            .expect_err("invalid JSON should fail");
+        assert!(err.contains("JSON 파싱 실패"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn read_json_exact_limit_succeeds() {
+        let prefix = r#"{"data":""#;
+        let suffix = r#""}"#;
+        let pad_len = (MAX_JSON_BODY_BYTES as usize) - prefix.len() - suffix.len();
+        let payload = format!("{prefix}{}{suffix}", "a".repeat(pad_len));
+        assert_eq!(payload.len() as u64, MAX_JSON_BODY_BYTES);
+
+        let parsed = read_json_from_reader(Cursor::new(payload.as_bytes()))
+            .expect("exact 64KB payload should succeed");
+        assert_eq!(
+            parsed.get("data").and_then(|v| v.as_str()).map(|s| s.len()),
+            Some(pad_len)
+        );
+    }
+
+    #[test]
+    fn read_json_exceeding_limit_rejected() {
+        let prefix = r#"{"data":""#;
+        let suffix = r#""}"#;
+        let pad_len = (MAX_JSON_BODY_BYTES as usize) - prefix.len() - suffix.len() + 1;
+        let payload = format!("{prefix}{}{suffix}", "a".repeat(pad_len));
+        assert_eq!(payload.len() as u64, MAX_JSON_BODY_BYTES + 1);
+
+        let err = read_json_from_reader(Cursor::new(payload.as_bytes()))
+            .expect_err("payload over 64KB should fail");
+        assert!(
+            err.contains("요청 본문이 너무 큽니다"),
+            "unexpected error: {err}"
+        );
     }
 }

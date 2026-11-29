@@ -11,5 +11,6 @@
   "pc_host": "",
   "pc_port": 8766,
   "pc_mac": "",
-  "pc_token": ""
+  "pc_token": "",
+  "myhome_token": ""
 }

@@ -28,7 +28,7 @@ flowchart LR
 | **Shield 고속 리모컨** | `server/shield_atv_remote.py` | Android TV Remote v2 상시 연결 및 저지연 키 입력 | `androidtvremote2` |
 | **Nest Hub 제어** | `server/nest_cast.py` | mDNS 기기 탐색, 볼륨·미디어·YouTube·DashCast 알림판·TTS 방송 | `pychromecast`, `gTTS` |
 | **PC 제어 클라이언트** | `server/pc_control.py` | Wake-on-LAN 매직 패킷 전송 및 PC 에이전트 REST 클라이언트 | Python 표준 라이브러리 (`socket`, `urllib`) |
-| **웹 리모컨 UI** | `web/index.html` | 단일 파일 SPA (Shield / Nest / PC 뷰 전환, 상단 상태 필) | Vanilla HTML/CSS/JS |
+| **웹 리모컨 UI** | `web/` (`index.html`, `styles.css`, `js/`) | 모듈형 SPA (Shield / Kodi / Nest / PC 뷰 전환, 상단 상태 필) | Vanilla HTML/CSS/JS |
 | **Windows PC 에이전트** | `pc-agent/` | 초경량(~520KB) Rust 네이티브 Win32 GUI + 트레이 + CLI + HTTP 서버 | `windows`, `tiny_http`, `sysinfo`, `serde` |
 | **Kodi 애드온** | `kodi/addons/` | Shield TV Kodi용 커스텀 애드온 (`coupangm`, `boritvm`) | Kodi Python 3 |
 
@@ -68,7 +68,15 @@ myHome/
 │   ├── nest_cast.py           # Google Cast / DashCast / gTTS 컨트롤러
 │   └── pc_control.py          # Wake-on-LAN & PC 에이전트 REST 클라이언트
 ├── web/
-│   └── index.html             # 통합 웹 리모컨 UI (Shield / Nest / PC)
+│   ├── index.html             # 통합 웹 리모컨 UI 마크업 (Shield / Kodi / Nest / PC)
+│   ├── styles.css             # 공통 다크 테마 및 컴포넌트 스타일
+│   └── js/
+│       ├── core.js            # API 래퍼, 토스트, 대시보드/뷰/탭 전환
+│       ├── shield.js          # NVIDIA Shield TV 제어 & 키보드 단축키
+│       ├── kodi.js            # Kodi JSON-RPC 재생/자막/오디오/PVR 제어
+│       ├── nest.js            # Google Nest Hub 제어 & 파일 드래그앤드롭
+│       ├── pc.js              # Windows PC 제어 & 터치패드/키보드
+│       └── app.js             # 초기 로드 및 주기적 폴링 부트스트랩
 ├── pc-agent/                  # Windows용 초경량 Rust PC 에이전트
 │   ├── Cargo.toml
 │   └── src/

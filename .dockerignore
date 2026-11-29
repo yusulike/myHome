@@ -4,6 +4,7 @@
 .atv_certs
 .adb_keys
 config.json
+data
 __pycache__
 *.pyc
 kodi

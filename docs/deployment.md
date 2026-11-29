@@ -33,11 +33,7 @@ pip install -r requirements.txt
 
 ### 2.1 `docker-compose.yml` 구성
 
-먼저 `config.example.json`을 복사해 `config.json`을 만듭니다. 이 파일은 Git에 추적되지 않으며, Kodi 비밀번호와 PC 토큰이 평문으로 저장되니 커밋하지 마세요.
-
-```bash
-cp config.example.json config.json
-```
+`./data:/app/data` 디렉터리 볼륨 마운트와 `DATA_DIR=/app/data`를 사용합니다. 최초 실행 시 `./data/config.json`이 없으면 컨테이너 내부의 `config.example.json`에서 자동으로 초기화되므로 별도로 파일을 미리 만들지 않아도 됩니다. `data/`와 `config.json`은 Git 추적에서 제외되며, Kodi 비밀번호와 PC 토큰이 평문으로 저장되니 커밋하지 마세요.
 
 ```yaml
 services:
@@ -49,6 +45,8 @@ services:
     network_mode: host
     environment:
       - TZ=Asia/Seoul
+      - DATA_DIR=/app/data
+      - MYHOME_TOKEN=${MYHOME_TOKEN:-}
       - SHIELD_HOST=${SHIELD_HOST:-}
       - SHIELD_PORT=${SHIELD_PORT:-}
       - KODI_HOST=${KODI_HOST:-}
@@ -62,17 +60,20 @@ services:
       - PC_MAC=${PC_MAC:-}
       - PC_TOKEN=${PC_TOKEN:-}
     volumes:
-      - ./config.json:/app/config.json
+      - ./data:/app/data
       - ./.atv_certs:/app/.atv_certs
       - ./.adb_keys:/root/.android
 ```
 
 ### 2.2 환경변수 우선순위
 
-서버 시작 시 `환경변수 > config.json > 코드 기본값` 순으로 적용됩니다.
+설정 파일 경로는 `CONFIG_PATH` > `<DATA_DIR>/config.json` > `./data/config.json`(존재 시) > `./config.json` 순으로 결정되며, 서버 시작 시 `환경변수 > config.json > 코드 기본값` 순으로 값이 적용됩니다.
 
 | 환경변수 | 기본값 | 자동 검색 | 설명 |
 |---|---|---|---|
+| `CONFIG_PATH` | *(미설정)* | - | 설정 파일 명시적 경로 *(설정 시 `DATA_DIR`보다 우선)* |
+| `DATA_DIR` | *(미설정)* | - | `config.json`이 저장될 데이터 디렉터리 *(Docker 기본값: `/app/data`)* |
+| `MYHOME_TOKEN` | `""` *(비활성)* | 미지원 | 웹 API(`/api/*`) 선택적 인증 토큰 *(설정 시 `Authorization: Bearer`, `X-MyHome-Token`, Basic 인증 요구; 정적 UI 및 Nest TTS/알림판/미디어 콜백은 예외)* |
 | `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
 | `KODI_HOST` / `KODI_PORT` | `""` (Shield IP 폴백) / `8080` | Shield IP 자동 사용 | Kodi HTTP JSON-RPC 주소 및 포트 *(비워두면 `SHIELD_HOST` 사용)* |
 | `KODI_USER` / `KODI_PASSWORD` | `kodi` / `""` | 미지원 | Kodi HTTP 원격 제어 Basic Auth 계정 *(Kodi 설정 → 서비스 → 제어)* |
@@ -95,7 +96,7 @@ docker logs --tail 30 myhome-remote
 curl -s http://127.0.0.1:8765/api/pc/status
 ```
 
-> **주의**: 컨테이너 볼륨으로 마운트되는 `config.json`, `.atv_certs/`, `.adb_keys/`는 배포 시 덮어쓰지 않도록 유지합니다. `config.json`이 없으면 먼저 `cp config.example.json config.json`으로 생성해 주세요.
+> **주의**: 컨테이너 볼륨으로 마운트되는 `data/`(`data/config.json`), `.atv_certs/`, `.adb_keys/`는 배포 시 덮어쓰지 않도록 유지합니다. 기존 단일 파일 마운트(`./config.json`)에서 마이그레이션할 경우 `mkdir -p data && mv config.json data/config.json`으로 옮긴 뒤 재기동하면 됩니다.
 
 ---
 

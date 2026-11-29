@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -16,7 +18,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from kodi_client import DEFAULT_KODI_PASSWORD, DEFAULT_KODI_PORT, DEFAULT_KODI_USER, KodiClient
 from nest_cast import DEFAULT_CAST_PORT, NestCastController, get_lan_ip
@@ -25,14 +27,37 @@ from shield_atv_remote import ShieldATVRemote, discover_android_tvs
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = BASE_DIR / "web"
-CONFIG_PATH = BASE_DIR / "config.json"
+CONFIG_EXAMPLE_PATH = BASE_DIR / "config.example.json"
 ATV_CERT_DIR = BASE_DIR / ".atv_certs"
 
 DEFAULT_HOST = "192.168.1.10"
 DEFAULT_PORT = 5555
 MAX_JSON_BODY_BYTES = 30 * 1024 * 1024
 
-_CONFIG_LOCK = threading.Lock()
+_CONFIG_LOCK = threading.RLock()
+
+
+def _resolve_config_path() -> Path:
+    env_config = os.environ.get("CONFIG_PATH", "").strip()
+    if env_config:
+        return Path(env_config)
+    env_data_dir = os.environ.get("DATA_DIR", "").strip()
+    if env_data_dir:
+        return Path(env_data_dir) / "config.json"
+    data_config = BASE_DIR / "data" / "config.json"
+    if data_config.exists():
+        return data_config
+    return BASE_DIR / "config.json"
+
+
+_INITIAL_CONFIG_PATH = _resolve_config_path()
+CONFIG_PATH = _INITIAL_CONFIG_PATH
+
+
+def _get_config_path() -> Path:
+    if CONFIG_PATH != _INITIAL_CONFIG_PATH:
+        return Path(CONFIG_PATH)
+    return _resolve_config_path()
 _KEYCODE_RE = re.compile(r"^(?:KEYCODE_[A-Z0-9_]+|\d+)$")
 _PACKAGE_RE = re.compile(r"^[a-zA-Z0-9_.]+$")
 
@@ -97,31 +122,72 @@ def _env_int(key: str, default: int) -> int:
     return int(default)
 
 
-def load_config() -> dict[str, Any]:
-    if CONFIG_PATH.exists():
+def _default_config() -> dict[str, Any]:
+    if CONFIG_EXAMPLE_PATH.exists():
         try:
-            return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            data = json.loads(CONFIG_EXAMPLE_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
         except Exception:
             pass
     return {"host": DEFAULT_HOST, "port": DEFAULT_PORT}
 
 
+def _write_config_atomic(cfg_path: Path, content: str) -> None:
+    os.makedirs(cfg_path.parent, exist_ok=True)
+    tmp_path = cfg_path.with_name(f"{cfg_path.name}.tmp")
+    try:
+        tmp_path.write_text(content, encoding="utf-8")
+        os.replace(tmp_path, cfg_path)
+    except OSError:
+        # Docker 단일 파일 볼륨 마운트에서는 os.replace가 EXDEV/EBUSY를 낼 수 있어 직접 쓰기로 폴백
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        cfg_path.write_text(content, encoding="utf-8")
+
+
+def load_config() -> dict[str, Any]:
+    cfg_path = _get_config_path()
+    if cfg_path.exists():
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+        return {"host": DEFAULT_HOST, "port": DEFAULT_PORT}
+
+    with _CONFIG_LOCK:
+        if cfg_path.exists():
+            try:
+                data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                pass
+            return {"host": DEFAULT_HOST, "port": DEFAULT_PORT}
+
+        default_cfg = _default_config()
+        try:
+            if CONFIG_EXAMPLE_PATH.exists():
+                raw = CONFIG_EXAMPLE_PATH.read_text(encoding="utf-8")
+            else:
+                raw = json.dumps(default_cfg, indent=2, ensure_ascii=False)
+            _write_config_atomic(cfg_path, raw)
+        except OSError:
+            pass
+        return default_cfg
+
+
 def save_config(cfg: dict[str, Any]) -> None:
     with _CONFIG_LOCK:
+        cfg_path = _get_config_path()
         merged = load_config()
         merged.update(cfg)
         content = json.dumps(merged, indent=2, ensure_ascii=False)
-        tmp_path = CONFIG_PATH.with_suffix(".json.tmp")
-        try:
-            tmp_path.write_text(content, encoding="utf-8")
-            os.replace(tmp_path, CONFIG_PATH)
-        except OSError:
-            # Docker 단일 파일 볼륨 마운트에서는 os.replace가 EXDEV/EBUSY를 낼 수 있어 직접 쓰기로 폴백
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            CONFIG_PATH.write_text(content, encoding="utf-8")
+        _write_config_atomic(cfg_path, content)
 
 
 def find_adb() -> str:
@@ -321,6 +387,61 @@ class ShieldADB:
         }
 
 
+def _get_header(headers: Any, name: str) -> str:
+    if hasattr(headers, "get"):
+        val = headers.get(name)
+        if val is not None:
+            return str(val)
+    target = name.lower()
+    if hasattr(headers, "items"):
+        for k, v in headers.items():
+            if str(k).lower() == target and v is not None:
+                return str(v)
+    return ""
+
+
+def _is_public_nest_callback(path: str, method: str) -> bool:
+    if method != "GET":
+        return False
+    return (
+        (path.startswith("/api/nest/tts/") and path.endswith(".mp3"))
+        or path.startswith("/api/nest/board/")
+        or path.startswith("/api/nest/media/")
+    )
+
+
+def is_request_authorized(headers: Any, expected_token: str) -> bool:
+    token = (expected_token or "").strip()
+    if not token:
+        return True
+
+    x_token = _get_header(headers, "X-MyHome-Token").strip()
+    if x_token and hmac.compare_digest(x_token, token):
+        return True
+
+    auth_header = _get_header(headers, "Authorization").strip()
+    parts = auth_header.split(None, 1)
+    if len(parts) == 2:
+        scheme = parts[0].lower()
+        cred = parts[1].strip()
+        if scheme == "bearer":
+            return bool(cred) and hmac.compare_digest(cred, token)
+        if scheme == "basic":
+            try:
+                decoded = base64.b64decode(cred.encode("ascii"), validate=True).decode("utf-8")
+            except Exception:
+                return False
+            user, sep, password = decoded.partition(":")
+            if not sep:
+                return False
+            if password and hmac.compare_digest(password, token):
+                return True
+            if password == "" and user and hmac.compare_digest(user, token):
+                return True
+
+    return False
+
+
 def make_handler(
     controller: ShieldADB,
     nest: NestCastController,
@@ -329,18 +450,45 @@ def make_handler(
     kodi: KodiClient,
     web_bind: str = "0.0.0.0",
     web_port: int = 8765,
+    auth_token: str = "",
 ):
+    auth_token_clean = (auth_token or "").strip()
+
     class RemoteHandler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:
             sys.stderr.write(f"[web] {self.address_string()} - {fmt % args}\n")
 
-        def _send_json(self, data: Any, status: int = HTTPStatus.OK) -> None:
+        def _send_json(
+            self,
+            data: Any,
+            status: int = HTTPStatus.OK,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
             body = json.dumps(data, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            if extra_headers:
+                for key, value in extra_headers.items():
+                    self.send_header(key, value)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _require_auth_if_api(self, path: str, method: str) -> bool:
+            if not auth_token_clean:
+                return True
+            if not (path == "/api" or path.startswith("/api/")):
+                return True
+            if _is_public_nest_callback(path, method):
+                return True
+            if is_request_authorized(self.headers, auth_token_clean):
+                return True
+            self._send_json(
+                {"ok": False, "error": "unauthorized"},
+                HTTPStatus.UNAUTHORIZED,
+                extra_headers={"WWW-Authenticate": 'Bearer realm="myHome"'},
+            )
+            return False
 
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
@@ -352,6 +500,9 @@ def make_handler(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
+
+            if not self._require_auth_if_api(path, "GET"):
+                return
 
             if path in ("/", "/index.html"):
                 html_path = WEB_DIR / "index.html"
@@ -372,6 +523,7 @@ def make_handler(
                     data["presets"] = APP_PRESETS
                     data["remote_v2"] = atv.status()
                     data["key_transport"] = "remote_v2" if atv.is_connected else ("adb" if data["connected"] else "none")
+                    data["auth_enabled"] = bool(auth_token_clean)
                     self._send_json(data)
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -516,10 +668,75 @@ def make_handler(
                 self.wfile.write(raw_bytes)
                 return
 
+            if not path.startswith("/api/") and path != "/api":
+                self._serve_static_file(path)
+                return
+
             self.send_error(HTTPStatus.NOT_FOUND)
+
+        def _serve_static_file(self, raw_path: str) -> None:
+            decoded = unquote(raw_path)
+            if (
+                "\x00" in decoded
+                or "\\" in raw_path
+                or "\\" in decoded
+                or any(part == ".." for part in decoded.split("/"))
+            ):
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+
+            rel_path = decoded.lstrip("/")
+            if not rel_path:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+
+            web_root = WEB_DIR.resolve()
+            try:
+                candidate = (web_root / rel_path).resolve()
+            except (OSError, ValueError):
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+
+            if not candidate.is_relative_to(web_root):
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+
+            if not candidate.is_file():
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+
+            content_type = {
+                ".css": "text/css; charset=utf-8",
+                ".js": "application/javascript; charset=utf-8",
+                ".mjs": "application/javascript; charset=utf-8",
+                ".html": "text/html; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".gif": "image/gif",
+                ".webp": "image/webp",
+                ".ico": "image/x-icon",
+                ".woff": "font/woff",
+                ".woff2": "font/woff2",
+            }.get(candidate.suffix.lower())
+            if not content_type:
+                guessed, _ = mimetypes.guess_type(str(candidate))
+                content_type = guessed or "application/octet-stream"
+
+            content = candidate.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
 
         def do_POST(self) -> None:
             path = urlparse(self.path).path
+            if not self._require_auth_if_api(path, "POST"):
+                return
             try:
                 body = self._read_json()
 
@@ -1001,12 +1218,23 @@ def main() -> int:
                 password=kodi_password,
                 fallback_host=controller.host,
             )
+            myhome_token = _env_str("MYHOME_TOKEN", cfg.get("myhome_token", "") or "").strip()
             server = ThreadingHTTPServer(
                 (args.bind, args.web_port),
-                make_handler(controller, nest, atv, pc, kodi, web_bind=args.bind, web_port=args.web_port),
+                make_handler(
+                    controller,
+                    nest,
+                    atv,
+                    pc,
+                    kodi,
+                    web_bind=args.bind,
+                    web_port=args.web_port,
+                    auth_token=myhome_token,
+                ),
             )
             lan_ip = get_lan_ip(nest_host or controller.host)
-            print(f"홈 웹 리모컨 실행 중: http://127.0.0.1:{args.web_port} (LAN: http://{lan_ip}:{args.web_port})")
+            auth_label = " | Auth: ON" if myhome_token else ""
+            print(f"홈 웹 리모컨 실행 중: http://127.0.0.1:{args.web_port} (LAN: http://{lan_ip}:{args.web_port}){auth_label}")
             print(
                 f"Shield: {controller.serial} | Kodi: {kodi.effective_host or '미설정'}:{kodi.port} "
                 f"| Nest: {nest_host or '미설정'}:{nest_port} | PC: {pc_host or '미설정'}:{pc_port} (종료: Ctrl+C)"
