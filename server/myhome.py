@@ -21,7 +21,7 @@ from nest_cast import DEFAULT_CAST_PORT, NestCastController, get_lan_ip
 from pc_control import DEFAULT_PC_PORT, PCController, discover_pc_agents
 from shield_atv_remote import ShieldATVRemote, discover_android_tvs
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = BASE_DIR / "web"
 CONFIG_PATH = BASE_DIR / "config.json"
 ATV_CERT_DIR = BASE_DIR / ".atv_certs"

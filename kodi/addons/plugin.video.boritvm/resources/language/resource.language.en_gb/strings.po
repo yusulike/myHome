@@ -1,0 +1,214 @@
+msgctxt "Addon Summary"
+msgid "BoritvM"
+msgstr "BoritvM"
+
+msgctxt "Addon Description"
+msgid "Korea OTT M3U and EPG"
+msgstr "Korea OTT M3U and EPG"
+
+msgctxt "#30001"
+msgid "Genenal"
+msgstr "일반설정"
+
+msgctxt "#30002"
+msgid "Except Channel"
+msgstr "제외채널 설정"
+
+msgctxt "#30003"
+msgid "User Custom Channel"
+msgstr "사용자 추가채널"
+
+
+msgctxt "#30101"
+msgid "File Path"
+msgstr "생성경로(폴더명) - samba,webdav 등 가능"
+
+msgctxt "#30102"
+msgid "File Name"
+msgstr "파일명 (확장자는 생략 - .m3u, .xml)"
+
+
+
+
+msgctxt "#30103"
+msgid "Incloud Wavve OTT"
+msgstr "웨이브(Wavve) 포함"
+
+msgctxt "#30104"
+msgid "Incloud Tving OTT"
+msgstr "티빙(Tving) 포함"
+
+msgctxt "#30105"
+msgid "Incloud SpotvNow"
+msgstr "스포티비나우(SpotvNow) 포함"
+
+msgctxt "#30116"
+msgid "Incloud Seezn"
+msgstr "시즌(Seezn) 포함"
+
+msgctxt "#30117"
+msgid "Incloud Samsung TV Plus"
+msgstr "삼성TV 플러스 포함"
+
+msgctxt "#30125"
+msgid "Incloud BroadCast (SBS)"
+msgstr "BroadCast MINI (SBS) 포함"
+
+
+
+msgctxt "#30106"
+msgid "Incloud channels for radio  (wavve)"
+msgstr "웨이브 라디오채널 포함"
+
+msgctxt "#30107"
+msgid "Incloud channels for home shopping (wavve)"
+msgstr "웨이브 홈쇼핑채널 포함"
+
+msgctxt "#30108"
+msgid "Incloud channels for paying users (spotv now)"
+msgstr "스포티비나우 유료채널 포함"
+
+msgctxt "#30109"
+msgid "Add OTT name on Channel Name"
+msgstr "채널명에 OTT명 표기  ex: MBC(wavve)"
+
+msgctxt "#30110"
+msgid "Auto EPG"
+msgstr "EPG 자동생성 (1일1회) - 실행후 5분이내 또는 00시30분"
+
+msgctxt "#30111"
+msgid "EPG reload (PVR Restart)"
+msgstr "EPG 생성후 즉시반영 (pvr.iptvsimple 재시작)"
+
+msgctxt "#30112"
+msgid "Incloud Religion Channel on Wavve"
+msgstr "웨이브 종교채널 포함"
+
+
+msgctxt "#30113"
+msgid "Incloud channels for paying users (seezn)"
+msgstr "시즌 유료사용자용 채널 포함 (tvn, ocn 등)"
+
+msgctxt "#30114"
+msgid "Incloud channels for home shopping (seezn)"
+msgstr "시즌 홈쇼핑채널 포함"
+
+msgctxt "#30115"
+msgid "Incloud channels for radio (seezn)"
+msgstr "시즌 라디오채널 포함"
+
+msgctxt "#30118"
+msgid "Incloud channels for home shopping (samsung tv plus)"
+msgstr "삼성TV 플러스 홈쇼핑채널 포함"
+
+
+msgctxt "#30119"
+msgid "File Select :"
+msgstr "파일선택 :"
+
+msgctxt "#30120"
+msgid "Include Custom File(m3u) : No.01"
+msgstr "사용자 파일(m3u) 포함 : 1번"
+
+msgctxt "#30121"
+msgid "Include Custom File(m3u) : No.02"
+msgstr "사용자 파일(m3u) 포함 : 2번"
+
+msgctxt "#30122"
+msgid "Include Custom File(m3u) : No.03"
+msgstr "사용자 파일(m3u) 포함 : 3번"
+
+msgctxt "#30123"
+msgid "Include Custom File(m3u) : No.04"
+msgstr "사용자 파일(m3u) 포함 : 4번"
+
+msgctxt "#30124"
+msgid "Include Custom File(m3u) : No.05"
+msgstr "사용자 파일(m3u) 포함 : 5번"
+
+
+msgctxt "#30131"
+msgid "m3u(epg) Path/File Settings"
+msgstr "m3u(epg) 경로/파일 설정"
+
+msgctxt "#30132"
+msgid "Choose the service you use"
+msgstr "사용 서비스 선택"
+
+msgctxt "#30133"
+msgid "autorun"
+msgstr "자동실행"
+
+msgctxt "#30134"
+msgid "more options"
+msgstr "추가 옵션"
+
+msgctxt "#30135"
+msgid "Wavve"
+msgstr "웨이브"
+
+msgctxt "#30136"
+msgid "Spotv Now"
+msgstr "스포티비 나우"
+
+msgctxt "#30137"
+msgid "SamsungTV Plus"
+msgstr "삼성TV 플러스"
+
+msgctxt "#30138"
+msgid "Seezn"
+msgstr "시즌(Seezn)"
+
+msgctxt "#30139"
+msgid "Select additional files"
+msgstr "파일 선택 (m3u 생성시 선택파일 추가됨)"
+
+
+
+msgctxt "#30901"
+msgid "Setting File Path"
+msgstr "파일경로 또는 OTT선택을 확인하세요."
+
+msgctxt "#30902"
+msgid "Are you change settings now?"
+msgstr "지금 설정하겠습니까?"
+
+msgctxt "#30903"
+msgid "M3U File Delete"
+msgstr "M3U 파일을 삭제합니다."
+
+msgctxt "#30904"
+msgid "Are you delete now?"
+msgstr "지금 삭제하시겠습니까?"
+
+msgctxt "#30905"
+msgid "Success! M3U File Delete"
+msgstr "M3U 파일을 삭제 완료하였습니다."
+
+msgctxt "#30906"
+msgid "M3U File Add"
+msgstr " 을(를) M3U 파일에 추가합니다."
+
+msgctxt "#30907"
+msgid "Are you add now?"
+msgstr "지금 생성하시겠습니까?"
+
+msgctxt "#30908"
+msgid "Success! M3U File add"
+msgstr "을(를) M3U 파일에 추가 완료하였습니다."
+
+msgctxt "#30909"
+msgid "return 0"
+msgstr "조회내역 없음"
+
+msgctxt "#30910"
+msgid "Work failure!"
+msgstr "작업실패!"
+
+msgctxt "#30911"
+msgid "EPG File Add"
+msgstr " 을(를) EPG 파일에 추가합니다."
+
+msgctxt "#30912"
+msgid "Success! Epg File add"
+msgstr "을(를) EPG 파일에 추가 완료하였습니다."

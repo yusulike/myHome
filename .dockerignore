@@ -5,7 +5,8 @@
 .adb_keys
 __pycache__
 *.pyc
-plugin.video.coupangm
+kodi
+docs
 README.md
 shield.bat
 pc-agent

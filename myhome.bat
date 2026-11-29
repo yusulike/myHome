@@ -1,2 +1,2 @@
 @echo off
-python "%~dp0myhome.py" %*
+python "%~dp0server\myhome.py" %*

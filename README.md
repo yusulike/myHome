@@ -120,16 +120,20 @@ cargo build --release
 
 ```text
 myHome/
-├── myhome.py       # 통합 웹 서버(:8765) 및 Shield ADB CLI
-├── shield_atv_remote.py   # Android TV Remote v2 비동기 클라이언트
-├── nest_cast.py           # Google Cast / DashCast / gTTS 컨트롤러
-├── pc_control.py          # Wake-on-LAN 및 PC 에이전트 REST 클라이언트
-├── web/index.html         # 통합 웹 리모컨 UI (Shield / Nest / PC)
-├── pc-agent/              # Windows용 Rust PC 에이전트 (~520KB)
-├── docs/                  # 상세 기술 문서
-├── Dockerfile             # 홈서버 컨테이너 이미지 정의
-├── docker-compose.yml     # host 네트워크 배포 설정
-└── myhome.bat             # Windows 로컬 실행 래퍼
+├── server/
+│   ├── myhome.py              # 통합 웹 서버(:8765) 및 Shield ADB CLI
+│   ├── shield_atv_remote.py   # Android TV Remote v2 비동기 클라이언트
+│   ├── nest_cast.py           # Google Cast / DashCast / gTTS 컨트롤러
+│   └── pc_control.py          # Wake-on-LAN 및 PC 에이전트 REST 클라이언트
+├── web/index.html             # 통합 웹 리모컨 UI (Shield / Nest / PC)
+├── pc-agent/                  # Windows용 Rust PC 에이전트 (~520KB)
+├── kodi/addons/               # NVIDIA Shield TV용 Kodi 커스텀 애드온
+│   ├── plugin.video.coupangm/ # CoupangPlay MINI
+│   └── plugin.video.boritvm/  # BORITV MINI (M3U/EPG helper)
+├── docs/                      # 상세 기술 문서
+├── Dockerfile                 # 홈서버 컨테이너 이미지 정의
+├── docker-compose.yml         # host 네트워크 배포 설정
+└── myhome.bat                 # Windows 로컬 실행 래퍼
 ```
 
 ---

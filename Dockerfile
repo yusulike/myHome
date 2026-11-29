@@ -14,9 +14,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY myhome.py nest_cast.py shield_atv_remote.py pc_control.py config.json ./
+COPY server ./server
+COPY config.json ./
 COPY web ./web
 
 EXPOSE 8765
 
-CMD ["python", "myhome.py", "web", "--bind", "0.0.0.0", "--web-port", "8765"]
+CMD ["python", "server/myhome.py", "web", "--bind", "0.0.0.0", "--web-port", "8765"]
