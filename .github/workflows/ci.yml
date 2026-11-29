@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile and run Python unit tests
+        run: |
+          python -m py_compile server/myhome.py server/kodi_client.py server/nest_cast.py server/pc_control.py server/shield_atv_remote.py
+          python -m unittest discover -s tests -v
+
+      - name: Check web JS syntax
+        run: |
+          for f in web/js/*.js; do
+            node --check "$f"
+          done
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t myhome:ci .
+
+      - name: Smoke test container (default, no auth)
+        run: |
+          set -euo pipefail
+          DATA_HOST="$(mktemp -d)"
+          trap 'docker rm -f myhome-ci-noauth >/dev/null 2>&1 || true' EXIT
+
+          docker run -d --name myhome-ci-noauth \
+            -p 18765:8765 \
+            -e DATA_DIR=/app/data \
+            -v "${DATA_HOST}:/app/data" \
+            myhome:ci
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18765/api/status >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          if ! curl -fsS http://127.0.0.1:18765/api/status >/tmp/status_noauth.json; then
+            docker logs myhome-ci-noauth
+            exit 1
+          fi
+
+          test -f "${DATA_HOST}/config.json"
+          echo "Auto-initialized /app/data/config.json OK"
+
+          grep -q '"auth_enabled": false' /tmp/status_noauth.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/styles.css)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/js/core.js)" = "200"
+          test "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' http://127.0.0.1:18765/%2e%2e/config.example.json)" = "403"
+          echo "No-auth container smoke test PASSED"
+
+      - name: Smoke test container (with MYHOME_TOKEN auth)
+        run: |
+          set -euo pipefail
+          DATA_HOST="$(mktemp -d)"
+          TOKEN="ci-smoke-token-98765"
+          trap 'docker rm -f myhome-ci-auth >/dev/null 2>&1 || true' EXIT
+
+          docker run -d --name myhome-ci-auth \
+            -p 18766:8765 \
+            -e DATA_DIR=/app/data \
+            -e MYHOME_TOKEN="${TOKEN}" \
+            -v "${DATA_HOST}:/app/data" \
+            myhome:ci
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18766/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18766/styles.css)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18766/api/status)" = "401"
+
+          STATUS_CODE="$(curl -s -o /tmp/status_auth.json -w '%{http_code}' -H "Authorization: Bearer ${TOKEN}" http://127.0.0.1:18766/api/status)"
+          if [ "${STATUS_CODE}" != "200" ]; then
+            docker logs myhome-ci-auth
+            exit 1
+          fi
+          grep -q '"auth_enabled": true' /tmp/status_auth.json
+          if grep -q "${TOKEN}" /tmp/status_auth.json; then
+            echo "ERROR: raw token leaked in /api/status"
+            exit 1
+          fi
+          echo "Auth container smoke test PASSED"
