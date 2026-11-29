@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     UI["브라우저 / 모바일\n(web/index.html)"] -->|"HTTP / HTTPS\n(LAN or NPM)"| SRV["myHome 웹 서버\n(myhome.py, :8765)"]
-    SRV -->|"Remote v2 (고속 키)\n+ ADB (캡처·텍스트·앱)"| SHIELD["NVIDIA Shield TV\n(5555 / 6466)"]
+    SRV -->|"Remote v2 (고속 키)\n+ ADB (캡처·텍스트·앱)\n+ Kodi JSON-RPC (:8080)"| SHIELD["NVIDIA Shield TV\n(5555 / 6466 / 8080)"]
     SRV -->|"Google Cast / DashCast\n(TTS·알림판·미디어)"| NEST["Google Nest Hub\n(8009)"]
     SRV -->|"HTTP REST + Bearer\n+ Wake-on-LAN (UDP 9)"| PC["Windows PC\n(myhome-pc-agent.exe, :8766)"]
 ```
@@ -20,7 +20,7 @@ flowchart LR
 
 | 대상 기기 | 통신 방식 | 지원 기능 |
 |---|---|---|
-| **NVIDIA Shield TV** | Android TV Remote v2 + ADB 하이브리드 | D-Pad·미디어·볼륨 키 입력(미연결 시 ADB 자동 폴백), 6자리 PIN 페어링, 텍스트 전송, 앱 프리셋 12종 실행, 설치 앱 목록, TV 화면 PNG 캡처, ADB 셸 |
+| **NVIDIA Shield TV** | Android TV Remote v2 + ADB + Kodi JSON-RPC (`:8080`) | D-Pad·미디어·볼륨 키 입력(미연결 시 ADB 자동 폴백), 6자리 PIN 페어링, 텍스트 전송, 앱 프리셋 12종 실행, 설치 앱 목록, TV 화면 PNG 캡처, ADB 셸, **Kodi Now Playing·정밀 시크·자막/오디오 트랙 전환·한글 입력·TV 화면 OSD 알림·스트림/애드온/PVR 채널 바로 재생** |
 | **Google Nest Hub (2세대)** | Google Cast (`PyChromecast`) + DashCast + `gTTS` | mDNS 기기 탐색, 볼륨·음소거·미디어 제어, 한국어·영어·일본어 TTS 음성 방송, 실시간 시계 포함 알림판 HTML 표시, 웹페이지 캐스팅, YouTube 재생, 로컬 파일 업로드 캐스팅(최대 20MB) |
 | **Windows PC** | Wake-on-LAN (UDP 9) + Rust HTTP REST (`:8766`) | 원격 부팅(WoL), CPU/RAM/가동시간 조회, Windows Core Audio 마스터 볼륨·음소거, 전역 미디어 키, 모바일 터치패드 마우스(이동·클릭·스크롤)·키보드/단축키 입력, 화면 잠금·모니터 끄기·절전·종료/재부팅(취소), URL·앱 프리셋 실행, 클립보드 전송 |
 
@@ -67,6 +67,8 @@ docker compose ps
 | 환경변수 | 기본값 | 자동 검색 | 설명 |
 |---|---|---|---|
 | `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
+| `KODI_HOST` / `KODI_PORT` | `""` (Shield IP 폴백) / `8080` | Shield IP 자동 사용 | Kodi HTTP JSON-RPC 주소 및 포트 *(비워두면 `SHIELD_HOST` 사용)* |
+| `KODI_USER` / `KODI_PASSWORD` | `kodi` / `""` | 미지원 | Kodi HTTP 원격 제어 Basic Auth 계정 *(Kodi 설정 → 서비스 → 제어)* |
 | `NEST_HOST` / `NEST_PORT` | `""` / `8009` | 지원 (mDNS) | Google Nest Hub IP 및 Cast 포트 *(웹 UI Nest 탭 탐색 가능)* |
 | `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
 | `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트 창에서 복사해 웹 UI 또는 환경변수로 등록)* |
@@ -122,6 +124,7 @@ cargo build --release
 myHome/
 ├── server/
 │   ├── myhome.py              # 통합 웹 서버(:8765) 및 Shield ADB CLI
+│   ├── kodi_client.py         # Kodi JSON-RPC HTTP API(:8080) 클라이언트
 │   ├── shield_atv_remote.py   # Android TV Remote v2 비동기 클라이언트
 │   ├── nest_cast.py           # Google Cast / DashCast / gTTS 컨트롤러
 │   └── pc_control.py          # Wake-on-LAN 및 PC 에이전트 REST 클라이언트

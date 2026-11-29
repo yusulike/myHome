@@ -15,8 +15,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+from kodi_client import DEFAULT_KODI_PASSWORD, DEFAULT_KODI_PORT, DEFAULT_KODI_USER, KodiClient
 from nest_cast import DEFAULT_CAST_PORT, NestCastController, get_lan_ip
 from pc_control import DEFAULT_PC_PORT, PCController, discover_pc_agents
 from shield_atv_remote import ShieldATVRemote, discover_android_tvs
@@ -280,6 +281,7 @@ def make_handler(
     nest: NestCastController,
     atv: ShieldATVRemote,
     pc: PCController,
+    kodi: KodiClient,
     web_bind: str = "0.0.0.0",
     web_port: int = 8765,
 ):
@@ -387,6 +389,42 @@ def make_handler(
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
+            if path == "/api/kodi/status":
+                try:
+                    self._send_json(kodi.status())
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/kodi/channels":
+                try:
+                    qs = parse_qs(parsed.query)
+                    limit_raw = (qs.get("limit") or ["100"])[0]
+                    limit = int(limit_raw) if str(limit_raw).isdigit() else 100
+                    channels = kodi.get_channels(limit=limit)
+                    resp_data: dict[str, Any] = {"ok": True, "channels": channels}
+                    if not channels:
+                        resp_data["message"] = "PVR TV 채널이 없거나 PVR 클라이언트가 활성화되지 않았습니다."
+                    self._send_json(resp_data)
+                except Exception as exc:
+                    self._send_json({"ok": True, "channels": [], "message": str(exc)})
+                return
+
+            if path == "/api/kodi/thumb":
+                try:
+                    qs = parse_qs(parsed.query)
+                    img_path = (qs.get("path") or [""])[0]
+                    img_bytes, content_type = kodi.fetch_thumbnail(img_path)
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Cache-Control", "max-age=300")
+                    self.send_header("Content-Length", str(len(img_bytes)))
+                    self.end_headers()
+                    self.wfile.write(img_bytes)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
             if path.startswith("/api/nest/tts/") and path.endswith(".mp3"):
                 token = path[len("/api/nest/tts/") : -len(".mp3")]
                 audio = nest.get_tts_audio(token)
@@ -444,6 +482,7 @@ def make_handler(
                     if new_host:
                         controller.host = str(new_host).strip()
                         atv.set_host(controller.host)
+                        kodi.set_fallback_host(controller.host)
                     if new_port:
                         controller.port = int(new_port)
                     save_config({"host": controller.host, "port": controller.port})
@@ -473,6 +512,7 @@ def make_handler(
                     host = str(body.get("host", "") or "").strip() or controller.host
                     if host != controller.host:
                         controller.host = host
+                        kodi.set_fallback_host(controller.host)
                         save_config({"host": controller.host, "port": controller.port})
                     self._send_json(atv.start_pairing(host=host))
                     return
@@ -679,6 +719,105 @@ def make_handler(
                     self._send_json(pc.type_text(text=text, enter=enter))
                     return
 
+                if path == "/api/kodi/config":
+                    new_host = body.get("host")
+                    new_port = body.get("port")
+                    new_user = body.get("user")
+                    new_password = body.get("password")
+                    clear_password = bool(body.get("clear_password", False))
+
+                    pw_to_set: str | None = None
+                    if clear_password:
+                        pw_to_set = ""
+                    elif new_password is not None and str(new_password) != "":
+                        pw_to_set = str(new_password)
+
+                    kodi.update_config(
+                        host=str(new_host) if new_host is not None else None,
+                        port=int(new_port) if new_port is not None and str(new_port).strip() != "" else None,
+                        user=str(new_user) if new_user is not None else None,
+                        password=pw_to_set,
+                    )
+                    cfg_patch: dict[str, Any] = {
+                        "kodi_host": kodi.host,
+                        "kodi_port": kodi.port,
+                        "kodi_user": kodi.user,
+                    }
+                    if pw_to_set is not None:
+                        cfg_patch["kodi_password"] = kodi.password
+                    save_config(cfg_patch)
+                    self._send_json(kodi.status())
+                    return
+
+                if path == "/api/kodi/player":
+                    action = str(body.get("action", ""))
+                    seek_value: Any = None
+                    if action.strip().lower() == "seek":
+                        if "step" in body and body["step"]:
+                            seek_value = {"step": str(body["step"])}
+                        elif "seconds" in body and body["seconds"] is not None:
+                            seek_value = {"seconds": float(body["seconds"])}
+                        elif "percentage" in body and body["percentage"] is not None:
+                            seek_value = {"percentage": float(body["percentage"])}
+                        elif "value" in body:
+                            seek_value = body["value"]
+                    self._send_json(kodi.player_control(action=action, value=seek_value))
+                    return
+
+                if path == "/api/kodi/volume":
+                    level = int(body["level"]) if "level" in body and body["level"] is not None else None
+                    action = str(body.get("action", "")) if body.get("action") is not None else None
+                    self._send_json(kodi.set_volume(level=level, action=action))
+                    return
+
+                if path == "/api/kodi/text":
+                    text = str(body.get("text", ""))
+                    done = bool(body.get("done", True))
+                    self._send_json(kodi.send_text(text=text, done=done))
+                    return
+
+                if path == "/api/kodi/subtitle":
+                    enable = bool(body["enable"]) if "enable" in body and body["enable"] is not None else None
+                    index = int(body["index"]) if "index" in body and body["index"] is not None else None
+                    action = str(body.get("action", "")) if body.get("action") is not None else None
+                    self._send_json(kodi.set_subtitle(enable=enable, index=index, action=action))
+                    return
+
+                if path == "/api/kodi/audio":
+                    index = int(body["index"]) if "index" in body and body["index"] is not None else None
+                    action = str(body.get("action", "")) if body.get("action") is not None else None
+                    self._send_json(kodi.set_audio_stream(index=index, action=action))
+                    return
+
+                if path == "/api/kodi/notify":
+                    title = str(body.get("title", "myHome") or "myHome")
+                    message = str(body.get("message", ""))
+                    displaytime = int(body.get("displaytime", 5000) or 5000)
+                    image = str(body.get("image", "info") or "info")
+                    self._send_json(
+                        kodi.notify(title=title, message=message, displaytime=displaytime, image=image)
+                    )
+                    return
+
+                if path == "/api/kodi/open":
+                    url = str(body.get("url", "") or "")
+                    addon_id = str(body.get("addon_id", "") or "")
+                    channel_id = (
+                        int(body["channel_id"])
+                        if "channel_id" in body and body["channel_id"] is not None and str(body["channel_id"]).strip() != ""
+                        else None
+                    )
+                    window_path = str(body.get("window_path", "") or "")
+                    self._send_json(
+                        kodi.open_item(
+                            url=url,
+                            addon_id=addon_id,
+                            channel_id=channel_id,
+                            window_path=window_path,
+                        )
+                    )
+                    return
+
                 self.send_error(HTTPStatus.NOT_FOUND)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -803,13 +942,27 @@ def main() -> int:
             pc_mac = os.environ.get("PC_MAC", cfg.get("pc_mac", ""))
             pc_token = os.environ.get("PC_TOKEN", cfg.get("pc_token", ""))
             pc = PCController(host=pc_host, port=pc_port, mac=pc_mac, token=pc_token)
+            kodi_host = os.environ.get("KODI_HOST", cfg.get("kodi_host", ""))
+            kodi_port = int(os.environ.get("KODI_PORT", cfg.get("kodi_port", DEFAULT_KODI_PORT)))
+            kodi_user = os.environ.get("KODI_USER", cfg.get("kodi_user", DEFAULT_KODI_USER))
+            kodi_password = os.environ.get("KODI_PASSWORD", cfg.get("kodi_password", DEFAULT_KODI_PASSWORD))
+            kodi = KodiClient(
+                host=kodi_host,
+                port=kodi_port,
+                user=kodi_user,
+                password=kodi_password,
+                fallback_host=controller.host,
+            )
             server = ThreadingHTTPServer(
                 (args.bind, args.web_port),
-                make_handler(controller, nest, atv, pc, web_bind=args.bind, web_port=args.web_port),
+                make_handler(controller, nest, atv, pc, kodi, web_bind=args.bind, web_port=args.web_port),
             )
             lan_ip = get_lan_ip(nest_host or controller.host)
             print(f"홈 웹 리모컨 실행 중: http://127.0.0.1:{args.web_port} (LAN: http://{lan_ip}:{args.web_port})")
-            print(f"Shield: {controller.serial} | Nest: {nest_host or '미설정'}:{nest_port} | PC: {pc_host or '미설정'}:{pc_port} (종료: Ctrl+C)")
+            print(
+                f"Shield: {controller.serial} | Kodi: {kodi.effective_host or '미설정'}:{kodi.port} "
+                f"| Nest: {nest_host or '미설정'}:{nest_port} | PC: {pc_host or '미설정'}:{pc_port} (종료: Ctrl+C)"
+            )
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

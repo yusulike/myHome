@@ -9,6 +9,10 @@ services:
       - TZ=Asia/Seoul
       - SHIELD_HOST=192.168.1.10
       - SHIELD_PORT=5555
+      - KODI_HOST=${KODI_HOST:-}
+      - KODI_PORT=${KODI_PORT:-8080}
+      - KODI_USER=${KODI_USER:-kodi}
+      - KODI_PASSWORD=${KODI_PASSWORD:-}
       - NEST_HOST=192.168.1.20
       - NEST_PORT=8009
       - PC_HOST=192.168.1.30

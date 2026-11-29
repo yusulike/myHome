@@ -77,6 +77,26 @@ myHome은 두 개의 HTTP REST API 계층을 제공합니다.
 
 ---
 
+### 1.4 Kodi JSON-RPC (`/api/kodi/*`)
+
+NVIDIA Shield TV에 설치된 Kodi의 HTTP JSON-RPC API(`:8080/jsonrpc`)를 프록시합니다. `KODI_HOST`가 비어 있으면 Shield TV의 `host`를 기본값으로 사용합니다.
+
+| Method | Path | 설명 | 요청 Body (JSON) |
+|---|---|---|---|
+| `GET` | `/api/kodi/status` | Kodi 연결 상태, 버전, 볼륨/음소거, 재생 중 미디어 정보, 재생 시간·진행률, 자막·오디오 트랙 목록 조회 | - |
+| `GET` | `/api/kodi/channels` | Kodi PVR Live TV 채널 목록 및 현재 방영 프로그램 조회 (PVR 미설정 시 빈 배열 `[]` 반환) | - |
+| `GET` | `/api/kodi/thumb?path=...` | Kodi `image://` 썸네일/팬아트 이미지 프록시 (`Cache-Control: max-age=300`) | - |
+| `POST` | `/api/kodi/config` | Kodi 호스트·포트·계정 설정 저장(`config.json`) 및 상태 반환 | `{"host": "", "port": 8080, "user": "kodi", "password": ""}` |
+| `POST` | `/api/kodi/player` | 재생 제어 (`playpause`, `stop`, `next`, `prev`, `seek`) | `{"action": "playpause"}` 또는 `{"action": "seek", "percentage": 42.5}` / `{"action": "seek", "step": "smallforward"}` / `{"action": "seek", "seconds": 120}` |
+| `POST` | `/api/kodi/volume` | Kodi 볼륨 설정(`0~100`) 또는 상대 조절/음소거 토글 | `{"level": 80}` 또는 `{"action": "up"\|"down"\|"mute"}` |
+| `POST` | `/api/kodi/text` | Kodi 입력창에 UTF-8 텍스트(한글 포함) 직접 전송 (`Input.SendText`) | `{"text": "인터스텔라", "done": true}` |
+| `POST` | `/api/kodi/subtitle` | 자막 켜기/끄기 또는 트랙 전환 (`Player.SetSubtitle`) | `{"enable": true}` 또는 `{"index": 0}` 또는 `{"action": "on"\|"off"\|"next"\|"previous"}` |
+| `POST` | `/api/kodi/audio` | 오디오 트랙 선택 또는 전환 (`Player.SetAudioStream`) | `{"index": 0}` 또는 `{"action": "next"\|"previous"}` |
+| `POST` | `/api/kodi/notify` | TV 화면 우상단에 Kodi OSD 알림 토스트 표시 (`GUI.ShowNotification`) | `{"title": "myHome", "message": "택배 도착", "displaytime": 5000, "image": "info"\|"warning"\|"error"}` |
+| `POST` | `/api/kodi/open` | 스트림 URL, PVR 채널, 애드온, 비디오 창 경로 바로 열기 | `{"url": "https://..."}` / `{"addon_id": "plugin.video.coupangm"}` / `{"channel_id": 1}` / `{"window_path": "plugin://..."}` |
+
+---
+
 ## 2. Rust PC 에이전트 로컬 API (`:8766`)
 
 `/api/health`를 제외한 모든 요청에는 아래 인증 헤더 중 하나가 필요합니다.
