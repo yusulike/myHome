@@ -181,6 +181,15 @@
     }
 
     /* View filtering */
+    .dashboard-view { display: none; }
+    .shell[data-view="dashboard"] {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 1120px;
+    }
+    .shell[data-view="dashboard"] .dashboard-view { display: block; }
+    .shell[data-view="dashboard"] .shield-pad,
+    .shell[data-view="dashboard"] .right-col { display: none; }
+
     .shell[data-view="shield"] .nest-panel,
     .shell[data-view="shield"] .pc-panel { display: none; }
     .shell[data-view="nest"] .shield-pad,
@@ -191,6 +200,159 @@
     .shell[data-view="pc"] .shield-panel,
     .shell[data-view="pc"] .nest-panel { display: none; }
     .shell[data-view="pc"] { grid-template-columns: minmax(0, 1fr); max-width: 780px; }
+
+    /* Dashboard */
+    .dash-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .dash-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dash-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .dash-sub {
+      font-size: 12.5px;
+      color: var(--text-dim);
+    }
+    .dash-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .dash-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .dash-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: border-color .15s ease, transform .15s ease;
+    }
+    .dash-card:hover {
+      border-color: var(--border-strong);
+    }
+    .dash-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dash-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .dash-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+    .dash-kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .dash-kv-row span {
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .dash-kv-row strong {
+      color: var(--text);
+      font-weight: 600;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 195px;
+    }
+    .dash-vol {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+    }
+    .dash-vol input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+    .dash-vol-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      min-width: 34px;
+      text-align: right;
+    }
+    .dash-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .dash-actions.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dash-actions button {
+      padding: 9px 6px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+    }
+    .dash-card-foot {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .dash-open-btn {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-dim);
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dash-open-btn:hover { color: var(--text); }
+    .brand { cursor: pointer; }
+    .pill { cursor: pointer; }
+
+    @media (max-width: 980px) {
+      .dash-grid { grid-template-columns: minmax(0, 1fr); }
+    }
 
     @media (max-width: 880px) {
       .shell {
@@ -686,7 +848,7 @@
   <!-- Sticky Top Bar -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <div class="brand" onclick="setView('dashboard')" title="대시보드로 이동">
         <span class="brand-mark">
           <svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
         </span>
@@ -694,17 +856,17 @@
       </div>
 
       <div class="status-pills">
-        <div id="topShieldPill" class="pill">
+        <div id="topShieldPill" class="pill" onclick="setView('shield')" title="Shield 상세 제어">
           <span class="dot"></span>
           <span>Shield</span>
           <strong id="topShieldState">확인 중</strong>
         </div>
-        <div id="topNestPill" class="pill">
+        <div id="topNestPill" class="pill" onclick="setView('nest')" title="Nest 상세 제어">
           <span class="dot"></span>
           <span>Nest</span>
           <strong id="topNestState">확인 중</strong>
         </div>
-        <div id="topPcPill" class="pill">
+        <div id="topPcPill" class="pill" onclick="setView('pc')" title="PC 상세 제어">
           <span class="dot"></span>
           <span>PC</span>
           <strong id="topPcState">확인 중</strong>
@@ -713,7 +875,7 @@
 
       <div class="top-actions">
         <div class="view-switch" role="tablist" aria-label="보기 전환">
-          <button id="viewAll" class="active" onclick="setView('all')">전체</button>
+          <button id="viewDash" class="active" onclick="setView('dashboard')">대시보드</button>
           <button id="viewShield" onclick="setView('shield')">Shield</button>
           <button id="viewNest" onclick="setView('nest')">Nest</button>
           <button id="viewPc" onclick="setView('pc')">PC</button>
@@ -725,7 +887,127 @@
     </div>
   </header>
 
-  <main id="shell" class="shell" data-view="all">
+  <main id="shell" class="shell" data-view="dashboard">
+    <!-- Home Dashboard View -->
+    <section class="dashboard-view" aria-label="홈 대시보드">
+      <div class="dash-header">
+        <div class="dash-title-wrap">
+          <h1 class="dash-title">홈 대시보드</h1>
+          <span id="dashOnlineSummary" class="dash-sub">기기 상태 확인 중...</span>
+        </div>
+        <div class="dash-meta">
+          <span id="dashClock">--:--</span>
+          <button class="btn-sm" onclick="refreshAll()">새로고침</button>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <!-- Shield TV Summary Card -->
+        <article class="dash-card">
+          <div class="dash-card-head">
+            <div class="dash-card-title">
+              <span class="tag-dot tag-shield"></span>
+              <span>NVIDIA Shield TV</span>
+            </div>
+            <span id="dashShieldBadge" class="badge">확인 중</span>
+          </div>
+
+          <div class="dash-kv">
+            <div class="dash-kv-row"><span>현재 앱</span><strong id="dashShieldApp">-</strong></div>
+            <div class="dash-kv-row"><span>전원</span><strong id="dashShieldPower">-</strong></div>
+            <div class="dash-kv-row"><span>연결</span><strong id="dashShieldHost">-</strong></div>
+          </div>
+
+          <div class="dash-actions">
+            <button onclick="sendKey('power')">전원</button>
+            <button onclick="sendKey('home')">홈</button>
+            <button onclick="sendKey('back')">뒤로</button>
+            <button onclick="sendKey('voldown')">볼륨 -</button>
+            <button onclick="sendKey('volup')">볼륨 +</button>
+            <button onclick="sendKey('mute')">음소거</button>
+          </div>
+
+          <div class="dash-actions">
+            <button onclick="launchApp('kodi')">Kodi</button>
+            <button onclick="launchApp('youtube')">YouTube</button>
+            <button onclick="launchApp('netflix')">Netflix</button>
+          </div>
+
+          <div class="dash-card-foot">
+            <button class="dash-open-btn" onclick="setView('shield')">Shield 상세 제어 →</button>
+          </div>
+        </article>
+
+        <!-- Google Nest Hub Summary Card -->
+        <article class="dash-card">
+          <div class="dash-card-head">
+            <div class="dash-card-title">
+              <span class="tag-dot tag-nest"></span>
+              <span>Google Nest Hub</span>
+            </div>
+            <span id="dashNestBadge" class="badge">확인 중</span>
+          </div>
+
+          <div class="dash-kv">
+            <div class="dash-kv-row"><span>기기</span><strong id="dashNestDevice">-</strong></div>
+            <div class="dash-kv-row"><span>상태</span><strong id="dashNestApp">-</strong></div>
+            <div class="dash-kv-row"><span>미디어</span><strong id="dashNestMedia">-</strong></div>
+          </div>
+
+          <div class="dash-vol">
+            <button id="dashNestMuteBtn" class="btn-icon" title="음소거" onclick="nestVolumeAction('toggle_mute')">🔊</button>
+            <input id="dashNestVolSlider" type="range" min="0" max="100" value="40" onchange="setNestVolume(this.value)" />
+            <span id="dashNestVolVal" class="dash-vol-val">-</span>
+          </div>
+
+          <div class="dash-actions cols-2">
+            <button onclick="nestMedia('toggle')">재생 / 일시정지</button>
+            <button onclick="nestMedia('stop')">정지</button>
+            <button onclick="quickBoard('오늘의 안내', '좋은 하루 보내세요!')">알림판 표시</button>
+            <button onclick="quickTts('잠시 후 출발합니다')">음성 안내</button>
+          </div>
+
+          <div class="dash-card-foot">
+            <button class="dash-open-btn" onclick="setView('nest')">Nest 상세 제어 →</button>
+          </div>
+        </article>
+
+        <!-- Windows PC Summary Card -->
+        <article class="dash-card">
+          <div class="dash-card-head">
+            <div class="dash-card-title">
+              <span class="tag-dot tag-pc"></span>
+              <span>Windows PC</span>
+            </div>
+            <span id="dashPcBadge" class="badge">확인 중</span>
+          </div>
+
+          <div class="dash-kv">
+            <div class="dash-kv-row"><span>호스트</span><strong id="dashPcHost">-</strong></div>
+            <div class="dash-kv-row"><span>리소스</span><strong id="dashPcRes">-</strong></div>
+            <div class="dash-kv-row"><span>가동시간</span><strong id="dashPcUptime">-</strong></div>
+          </div>
+
+          <div class="dash-vol">
+            <button id="dashPcMuteBtn" class="btn-icon" title="음소거" onclick="pcVolumeAction('toggle_mute')">🔊</button>
+            <input id="dashPcVolSlider" type="range" min="0" max="100" value="50" onchange="setPcVolume(this.value)" />
+            <span id="dashPcVolVal" class="dash-vol-val">-</span>
+          </div>
+
+          <div class="dash-actions cols-2">
+            <button onclick="sendPcWol()">WoL 켜기</button>
+            <button onclick="pcMedia('play_pause')">재생 / 일시정지</button>
+            <button onclick="sendPcPower('monitor_off')">모니터 끄기</button>
+            <button onclick="sendPcPower('sleep', true)">절전</button>
+          </div>
+
+          <div class="dash-card-foot">
+            <button class="dash-open-btn" onclick="setView('pc')">PC 상세 제어 →</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- Left: Shield Physical Remote Pad -->
     <section class="panel shield-pad">
       <div class="panel-head">
@@ -1269,9 +1551,24 @@
       toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
     }
 
+    const dashOnlineState = { shield: false, nest: false, pc: false };
+
+    function updateDashSummary() {
+      const count = Number(dashOnlineState.shield) + Number(dashOnlineState.nest) + Number(dashOnlineState.pc);
+      const el = document.getElementById("dashOnlineSummary");
+      if (el) el.textContent = `${count} / 3 기기 연결됨`;
+    }
+
+    function updateDashClock() {
+      const el = document.getElementById("dashClock");
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+    }
+
     function setView(view) {
       document.getElementById("shell").dataset.view = view;
-      document.getElementById("viewAll").classList.toggle("active", view === "all");
+      document.getElementById("viewDash").classList.toggle("active", view === "dashboard");
       document.getElementById("viewShield").classList.toggle("active", view === "shield");
       document.getElementById("viewNest").classList.toggle("active", view === "nest");
       document.getElementById("viewPc").classList.toggle("active", view === "pc");
@@ -1359,11 +1656,21 @@
           data.wakefulness ||
           (rv2.is_on === true ? "Awake" : rv2.is_on === false ? "Asleep" : "-");
         const appText = data.foreground_app || rv2.current_app || "-";
+        const adbText = `${data.state === "device" ? "연결됨" : data.state} · ${data.host}`;
         document.getElementById("infoApp").textContent = appText;
         document.getElementById("infoApp").title = appText;
         document.getElementById("infoPower").textContent = powerText;
-        document.getElementById("infoAdb").textContent =
-          `${data.state === "device" ? "연결됨" : data.state} · ${data.host}`;
+        document.getElementById("infoAdb").textContent = adbText;
+
+        const dashShieldBadge = document.getElementById("dashShieldBadge");
+        dashShieldBadge.className = badge.className;
+        dashShieldBadge.textContent = badge.textContent;
+        document.getElementById("dashShieldApp").textContent = appText;
+        document.getElementById("dashShieldApp").title = appText;
+        document.getElementById("dashShieldPower").textContent = powerText;
+        document.getElementById("dashShieldHost").textContent = adbText;
+        dashOnlineState.shield = Boolean(rv2.connected || data.state === "device");
+        updateDashSummary();
 
         if (rv2.last_error) {
           errNote.style.display = "block";
@@ -1378,6 +1685,11 @@
         badge.textContent = "오류";
         topPill.className = "pill offline";
         topState.textContent = "오류";
+        const dashShieldBadge = document.getElementById("dashShieldBadge");
+        dashShieldBadge.className = "badge offline";
+        dashShieldBadge.textContent = "오류";
+        dashOnlineState.shield = false;
+        updateDashSummary();
         errNote.style.display = "block";
         errNote.textContent = err.message;
       }
@@ -1563,6 +1875,25 @@
       document.getElementById("nestInfoApp").textContent = appLabel;
       document.getElementById("nestInfoMedia").textContent = mediaLabel;
       document.getElementById("nestInfoMedia").title = mediaLabel;
+
+      const dashNestBadge = document.getElementById("dashNestBadge");
+      dashNestBadge.className = badge.className;
+      dashNestBadge.textContent = badge.textContent;
+      document.getElementById("dashNestDevice").textContent = devLabel;
+      document.getElementById("dashNestApp").textContent = appLabel;
+      document.getElementById("dashNestMedia").textContent = mediaLabel;
+      document.getElementById("dashNestMedia").title = mediaLabel;
+      if (data.volume !== null && data.volume !== undefined) {
+        document.getElementById("dashNestVolSlider").value = data.volume;
+        document.getElementById("dashNestVolVal").textContent = `${data.volume}%`;
+      } else {
+        document.getElementById("dashNestVolVal").textContent = "-";
+      }
+      const dashNestMute = document.getElementById("dashNestMuteBtn");
+      dashNestMute.textContent = data.muted ? "🔇" : "🔊";
+      dashNestMute.style.color = data.muted ? "var(--danger)" : "";
+      dashOnlineState.nest = Boolean(data.connected);
+      updateDashSummary();
 
       if (data.error) {
         errNote.style.display = "block";
@@ -1855,21 +2186,37 @@
       badge.className = "badge";
       topPill.className = "pill";
 
+      const dashPcBadge = document.getElementById("dashPcBadge");
       if (data.online) {
         badge.classList.add("pc-on");
         badge.textContent = "온라인";
         topPill.classList.add("pc-online");
         topState.textContent = `CPU ${Math.round(data.cpu_percent || 0)}%`;
-        document.getElementById("pcInfoHost").textContent = `${data.hostname || "PC"} · ${data.host}`;
-        document.getElementById("pcInfoRes").textContent =
-          `CPU ${data.cpu_percent ?? "-"}% · RAM ${data.ram_used_gb ?? "-"}/${data.ram_total_gb ?? "-"}GB`;
-        document.getElementById("pcInfoUptime").textContent = formatUptime(data.uptime_seconds);
+        const hostText = `${data.hostname || "PC"} · ${data.host}`;
+        const resText = `CPU ${data.cpu_percent ?? "-"}% · RAM ${data.ram_used_gb ?? "-"}/${data.ram_total_gb ?? "-"}GB`;
+        const upText = formatUptime(data.uptime_seconds);
+        document.getElementById("pcInfoHost").textContent = hostText;
+        document.getElementById("pcInfoRes").textContent = resText;
+        document.getElementById("pcInfoUptime").textContent = upText;
+
+        dashPcBadge.className = "badge pc-on";
+        dashPcBadge.textContent = "온라인";
+        document.getElementById("dashPcHost").textContent = hostText;
+        document.getElementById("dashPcRes").textContent = resText;
+        document.getElementById("dashPcUptime").textContent = upText;
 
         if (data.volume !== null && data.volume !== undefined) {
           document.getElementById("pcVolSlider").value = data.volume;
           document.getElementById("pcVolVal").textContent = `${data.volume}%`;
+          document.getElementById("dashPcVolSlider").value = data.volume;
+          document.getElementById("dashPcVolVal").textContent = `${data.volume}%`;
         }
         document.getElementById("pcMuteBtn").style.color = data.muted ? "var(--danger)" : "";
+        const dashPcMute = document.getElementById("dashPcMuteBtn");
+        dashPcMute.textContent = data.muted ? "🔇" : "🔊";
+        dashPcMute.style.color = data.muted ? "var(--danger)" : "";
+        dashOnlineState.pc = true;
+        updateDashSummary();
 
         const grid = document.getElementById("pcPresetsGrid");
         grid.innerHTML = "";
@@ -1885,9 +2232,18 @@
         badge.textContent = "오프라인";
         topPill.classList.add("offline");
         topState.textContent = "오프라인";
-        document.getElementById("pcInfoHost").textContent = data.host || "미설정";
+        const hostText = data.host || "미설정";
+        document.getElementById("pcInfoHost").textContent = hostText;
         document.getElementById("pcInfoRes").textContent = "-";
         document.getElementById("pcInfoUptime").textContent = "-";
+        dashPcBadge.className = "badge offline";
+        dashPcBadge.textContent = "오프라인";
+        document.getElementById("dashPcHost").textContent = hostText;
+        document.getElementById("dashPcRes").textContent = "-";
+        document.getElementById("dashPcUptime").textContent = "-";
+        document.getElementById("dashPcVolVal").textContent = "-";
+        dashOnlineState.pc = false;
+        updateDashSummary();
         if (data.error) {
           errNote.style.display = "block";
           errNote.textContent = data.error;
@@ -1956,8 +2312,14 @@
     async function setPcVolume(level) {
       try {
         const res = await api("/api/pc/volume", "POST", { level: Number(level) });
+        document.getElementById("pcVolSlider").value = res.volume;
         document.getElementById("pcVolVal").textContent = `${res.volume}%`;
         document.getElementById("pcMuteBtn").style.color = res.muted ? "var(--danger)" : "";
+        document.getElementById("dashPcVolSlider").value = res.volume;
+        document.getElementById("dashPcVolVal").textContent = `${res.volume}%`;
+        const dashPcMute1 = document.getElementById("dashPcMuteBtn");
+        dashPcMute1.textContent = res.muted ? "🔇" : "🔊";
+        dashPcMute1.style.color = res.muted ? "var(--danger)" : "";
         showToast(`PC 볼륨 ${res.volume}%`, "info");
       } catch (err) {
         showToast(err.message, "err");
@@ -1970,6 +2332,11 @@
         document.getElementById("pcVolSlider").value = res.volume;
         document.getElementById("pcVolVal").textContent = `${res.volume}%`;
         document.getElementById("pcMuteBtn").style.color = res.muted ? "var(--danger)" : "";
+        document.getElementById("dashPcVolSlider").value = res.volume;
+        document.getElementById("dashPcVolVal").textContent = `${res.volume}%`;
+        const dashPcMute2 = document.getElementById("dashPcMuteBtn");
+        dashPcMute2.textContent = res.muted ? "🔇" : "🔊";
+        dashPcMute2.style.color = res.muted ? "var(--danger)" : "";
         showToast(res.muted ? "PC 음소거됨" : `PC 볼륨 ${res.volume}%`, "info");
       } catch (err) {
         showToast(err.message, "err");
@@ -2304,6 +2671,8 @@
       }
     });
 
+    updateDashClock();
+    setInterval(updateDashClock, 15000);
     refreshAll();
   </script>
 </body>
