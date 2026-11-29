@@ -1,0 +1,15 @@
+{
+  "host": "192.168.1.10",
+  "port": 5555,
+  "nest_host": "192.168.1.20",
+  "nest_port": 8009,
+  "nest_name": "Living Room Hub",
+  "kodi_host": "",
+  "kodi_port": 8080,
+  "kodi_user": "kodi",
+  "kodi_password": "",
+  "pc_host": "",
+  "pc_port": 8766,
+  "pc_mac": "",
+  "pc_token": ""
+}

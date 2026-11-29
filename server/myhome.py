@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,8 +28,13 @@ WEB_DIR = BASE_DIR / "web"
 CONFIG_PATH = BASE_DIR / "config.json"
 ATV_CERT_DIR = BASE_DIR / ".atv_certs"
 
-DEFAULT_HOST = "192.168.0.9"
+DEFAULT_HOST = "192.168.1.10"
 DEFAULT_PORT = 5555
+MAX_JSON_BODY_BYTES = 30 * 1024 * 1024
+
+_CONFIG_LOCK = threading.Lock()
+_KEYCODE_RE = re.compile(r"^(?:KEYCODE_[A-Z0-9_]+|\d+)$")
+_PACKAGE_RE = re.compile(r"^[a-zA-Z0-9_.]+$")
 
 KEYCODES: dict[str, str] = {
     "up": "KEYCODE_DPAD_UP",
@@ -77,6 +83,20 @@ APP_PRESETS: dict[str, dict[str, str]] = {
 }
 
 
+def _env_str(key: str, default: str = "") -> str:
+    val = os.environ.get(key)
+    if val is not None and val.strip() != "":
+        return val.strip()
+    return str(default) if default is not None else ""
+
+
+def _env_int(key: str, default: int) -> int:
+    val = os.environ.get(key)
+    if val is not None and val.strip() != "":
+        return int(val.strip())
+    return int(default)
+
+
 def load_config() -> dict[str, Any]:
     if CONFIG_PATH.exists():
         try:
@@ -87,9 +107,21 @@ def load_config() -> dict[str, Any]:
 
 
 def save_config(cfg: dict[str, Any]) -> None:
-    merged = load_config()
-    merged.update(cfg)
-    CONFIG_PATH.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
+    with _CONFIG_LOCK:
+        merged = load_config()
+        merged.update(cfg)
+        content = json.dumps(merged, indent=2, ensure_ascii=False)
+        tmp_path = CONFIG_PATH.with_suffix(".json.tmp")
+        try:
+            tmp_path.write_text(content, encoding="utf-8")
+            os.replace(tmp_path, CONFIG_PATH)
+        except OSError:
+            # Docker 단일 파일 볼륨 마운트에서는 os.replace가 EXDEV/EBUSY를 낼 수 있어 직접 쓰기로 폴백
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            CONFIG_PATH.write_text(content, encoding="utf-8")
 
 
 def find_adb() -> str:
@@ -114,16 +146,22 @@ def find_adb() -> str:
 
 class ShieldADB:
     def __init__(self, host: str, port: int = DEFAULT_PORT):
-        self.adb = find_adb()
         self.host = host
         self.port = port
+        self._adb: str | None = None
 
     @property
     def serial(self) -> str:
         return f"{self.host}:{self.port}"
 
+    def _adb_path(self) -> str:
+        # adb는 처음 필요할 때 찾는다: adb 없이도 Kodi·Nest·PC 기능은 동작해야 한다.
+        if self._adb is None:
+            self._adb = find_adb()
+        return self._adb
+
     def _run(self, args: list[str], timeout: float = 8.0, binary: bool = False) -> subprocess.CompletedProcess:
-        cmd = [self.adb, *args]
+        cmd = [self._adb_path(), *args]
         return subprocess.run(
             cmd,
             capture_output=True,
@@ -154,7 +192,10 @@ class ShieldADB:
         return {"ok": res.returncode == 0, "output": output}
 
     def device_state(self) -> str:
-        res = self._run(["devices"], timeout=5.0)
+        try:
+            res = self._run(["devices"], timeout=5.0)
+        except FileNotFoundError:
+            return "adb_unavailable"
         for line in res.stdout.splitlines():
             parts = line.strip().split()
             if len(parts) >= 2 and parts[0] == self.serial:
@@ -202,11 +243,13 @@ class ShieldADB:
                 )
 
     def send_key(self, key: str) -> dict[str, Any]:
-        key_lower = key.strip().lower()
+        key_clean = key.strip()
+        key_lower = key_clean.lower()
+        key_upper = key_clean.upper()
         if key_lower in KEYCODES:
             keycode = KEYCODES[key_lower]
-        elif key.upper().startswith("KEYCODE_") or key.isdigit():
-            keycode = key.upper()
+        elif _KEYCODE_RE.fullmatch(key_upper):
+            keycode = key_upper
         else:
             raise ValueError(f"알 수 없는 키 이름입니다: {key}")
 
@@ -230,6 +273,8 @@ class ShieldADB:
     def launch_app(self, app_or_pkg: str) -> dict[str, Any]:
         key = app_or_pkg.strip().lower()
         pkg = APP_PRESETS[key]["package"] if key in APP_PRESETS else app_or_pkg.strip()
+        if not _PACKAGE_RE.fullmatch(pkg):
+            raise ValueError(f"올바르지 않은 앱 패키지명입니다: {pkg}")
         self.ensure_connected()
 
         for category in ("android.intent.category.LEANBACK_LAUNCHER", "android.intent.category.LAUNCHER"):
@@ -299,6 +344,8 @@ def make_handler(
 
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_JSON_BODY_BYTES:
+                raise ValueError(f"요청 본문이 너무 큽니다 (최대 {MAX_JSON_BODY_BYTES // (1024 * 1024)}MB).")
             raw = self.rfile.read(length) if length > 0 else b"{}"
             return json.loads(raw.decode("utf-8") or "{}")
 
@@ -492,13 +539,14 @@ def make_handler(
                     return
 
                 if path == "/api/key":
-                    key = str(body.get("key", ""))
+                    key = str(body.get("key", "")).strip()
                     force_adb = bool(body.get("force_adb", False))
-                    key_lower = key.strip().lower()
+                    key_lower = key.lower()
+                    key_upper = key.upper()
                     keycode = (
                         KEYCODES[key_lower]
                         if key_lower in KEYCODES
-                        else (key.upper() if key.upper().startswith("KEYCODE_") or key.isdigit() else None)
+                        else (key_upper if _KEYCODE_RE.fullmatch(key_upper) else None)
                     )
                     if not force_adb and keycode and atv.send_key(keycode):
                         self._send_json({"ok": True, "key": key_lower, "keycode": keycode, "transport": "remote_v2"})
@@ -866,8 +914,8 @@ def build_parser(default_host: str, default_port: int) -> argparse.ArgumentParse
 
 def main() -> int:
     cfg = load_config()
-    default_host = os.environ.get("SHIELD_HOST", cfg.get("host", DEFAULT_HOST))
-    default_port = int(os.environ.get("SHIELD_PORT", cfg.get("port", DEFAULT_PORT)))
+    default_host = _env_str("SHIELD_HOST", cfg.get("host", DEFAULT_HOST))
+    default_port = _env_int("SHIELD_PORT", cfg.get("port", DEFAULT_PORT))
 
     parser = build_parser(default_host, default_port)
     args = parser.parse_args()
@@ -931,21 +979,21 @@ def main() -> int:
             return res["returncode"]
 
         if args.command == "web":
-            nest_host = os.environ.get("NEST_HOST", cfg.get("nest_host", ""))
-            nest_port = int(os.environ.get("NEST_PORT", cfg.get("nest_port", DEFAULT_CAST_PORT)))
-            nest_name = os.environ.get("NEST_NAME", cfg.get("nest_name", ""))
+            nest_host = _env_str("NEST_HOST", cfg.get("nest_host", ""))
+            nest_port = _env_int("NEST_PORT", cfg.get("nest_port", DEFAULT_CAST_PORT))
+            nest_name = _env_str("NEST_NAME", cfg.get("nest_name", ""))
             nest = NestCastController(host=nest_host, port=nest_port, name=nest_name)
             atv = ShieldATVRemote(host=controller.host, cert_dir=ATV_CERT_DIR)
             atv.try_auto_connect()
-            pc_host = os.environ.get("PC_HOST", cfg.get("pc_host", ""))
-            pc_port = int(os.environ.get("PC_PORT", cfg.get("pc_port", DEFAULT_PC_PORT)))
-            pc_mac = os.environ.get("PC_MAC", cfg.get("pc_mac", ""))
-            pc_token = os.environ.get("PC_TOKEN", cfg.get("pc_token", ""))
+            pc_host = _env_str("PC_HOST", cfg.get("pc_host", ""))
+            pc_port = _env_int("PC_PORT", cfg.get("pc_port", DEFAULT_PC_PORT))
+            pc_mac = _env_str("PC_MAC", cfg.get("pc_mac", ""))
+            pc_token = _env_str("PC_TOKEN", cfg.get("pc_token", ""))
             pc = PCController(host=pc_host, port=pc_port, mac=pc_mac, token=pc_token)
-            kodi_host = os.environ.get("KODI_HOST", cfg.get("kodi_host", ""))
-            kodi_port = int(os.environ.get("KODI_PORT", cfg.get("kodi_port", DEFAULT_KODI_PORT)))
-            kodi_user = os.environ.get("KODI_USER", cfg.get("kodi_user", DEFAULT_KODI_USER))
-            kodi_password = os.environ.get("KODI_PASSWORD", cfg.get("kodi_password", DEFAULT_KODI_PASSWORD))
+            kodi_host = _env_str("KODI_HOST", cfg.get("kodi_host", ""))
+            kodi_port = _env_int("KODI_PORT", cfg.get("kodi_port", DEFAULT_KODI_PORT))
+            kodi_user = _env_str("KODI_USER", cfg.get("kodi_user", DEFAULT_KODI_USER))
+            kodi_password = _env_str("KODI_PASSWORD", cfg.get("kodi_password", DEFAULT_KODI_PASSWORD))
             kodi = KodiClient(
                 host=kodi_host,
                 port=kodi_port,

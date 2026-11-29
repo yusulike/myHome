@@ -3,10 +3,11 @@
 .agents
 .atv_certs
 .adb_keys
+config.json
 __pycache__
 *.pyc
 kodi
 docs
 README.md
-shield.bat
+myhome.bat
 pc-agent

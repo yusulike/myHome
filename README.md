@@ -56,9 +56,10 @@ pip install -r requirements.txt
 
 ### 2. 홈서버 Docker 배포
 
-`docker-compose.yml`의 IP/MAC 값을 본인 LAN 환경에 맞게 수정하거나 환경변수로 지정해 실행합니다.
+`config.example.json`을 복사해 `config.json`을 만든 뒤, `docker-compose.yml`의 IP/MAC 값을 본인 LAN 환경에 맞게 수정하거나 환경변수로 지정해 실행합니다.
 
 ```bash
+cp config.example.json config.json  # 비밀번호·토큰이 저장되는 로컬 설정 (Git 추적 제외)
 export PC_MAC=AA-BB-CC-DD-EE-FF
 docker compose up -d --build
 docker compose ps
@@ -73,7 +74,7 @@ docker compose ps
 | `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
 | `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트 창에서 복사해 웹 UI 또는 환경변수로 등록)* |
 
-mDNS 기기 탐색, Nest TTS/알림판 역접속, Wake-on-LAN 브로드캐스트를 위해 `network_mode: host`를 사용합니다. 런타임 설정(`config.json`)과 인증서(`.atv_certs/`, `.adb_keys/`)는 볼륨으로 유지됩니다.
+mDNS 기기 탐색, Nest TTS/알림판 역접속, Wake-on-LAN 브로드캐스트를 위해 `network_mode: host`를 사용합니다. 런타임 설정(`config.json`)과 인증서(`.atv_certs/`, `.adb_keys/`)는 볼륨으로 유지됩니다. `config.json`에는 Kodi 비밀번호와 PC 토큰이 평문으로 저장되므로 Git에 커밋하지 마세요.
 
 ### 3. Windows PC 클라이언트 빌드 (`pc-agent`) *(선택 — Windows PC 제어 사용 시)*
 

@@ -24,6 +24,7 @@ flowchart LR
 | 컴포넌트 | 파일/경로 | 역할 | 주요 의존성 |
 |---|---|---|---|
 | **통합 웹 서버 & CLI** | `server/myhome.py` | `ThreadingHTTPServer` 기반 HTTP 서버, `/api/*` 라우팅, Shield ADB CLI | Python 3.11+ 표준 라이브러리, `adb` |
+| **Kodi JSON-RPC 클라이언트** | `server/kodi_client.py` | Kodi HTTP JSON-RPC(`:8080`) 상태·재생·자막/오디오·OSD·PVR 채널 제어 | Python 표준 라이브러리 (`urllib`) |
 | **Shield 고속 리모컨** | `server/shield_atv_remote.py` | Android TV Remote v2 상시 연결 및 저지연 키 입력 | `androidtvremote2` |
 | **Nest Hub 제어** | `server/nest_cast.py` | mDNS 기기 탐색, 볼륨·미디어·YouTube·DashCast 알림판·TTS 방송 | `pychromecast`, `gTTS` |
 | **PC 제어 클라이언트** | `server/pc_control.py` | Wake-on-LAN 매직 패킷 전송 및 PC 에이전트 REST 클라이언트 | Python 표준 라이브러리 (`socket`, `urllib`) |
@@ -62,6 +63,7 @@ flowchart LR
 myHome/
 ├── server/
 │   ├── myhome.py              # 통합 웹 서버(0.0.0.0:8765) & Shield ADB CLI
+│   ├── kodi_client.py         # Kodi JSON-RPC HTTP API(:8080) 클라이언트
 │   ├── shield_atv_remote.py   # Android TV Remote v2 비동기 클라이언트
 │   ├── nest_cast.py           # Google Cast / DashCast / gTTS 컨트롤러
 │   └── pc_control.py          # Wake-on-LAN & PC 에이전트 REST 클라이언트
@@ -83,7 +85,7 @@ myHome/
 ├── Dockerfile                 # 홈서버 컨테이너 이미지 정의
 ├── docker-compose.yml         # host 네트워크 + 환경변수 + 볼륨 마운트
 ├── requirements.txt           # Python 의존성
-├── config.json                # 런타임 기기 연결 설정 (로컬/볼륨)
+├── config.example.json        # 런타임 기기 연결 설정 예시 (복사해 config.json 생성)
 └── myhome.bat                 # Windows 로컬 실행 래퍼
 ```
 

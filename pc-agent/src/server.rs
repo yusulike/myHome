@@ -1,6 +1,7 @@
 use crate::actions::{self, SystemMonitor};
 use crate::config::AgentConfig;
 use serde_json::{json, Value};
+use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
@@ -106,11 +107,17 @@ fn respond_json(req: Request, status: u16, body: Value) {
     let _ = req.respond(resp);
 }
 
+const MAX_JSON_BODY_BYTES: u64 = 64 * 1024;
+
 fn read_json_body(req: &mut Request) -> Result<Value, String> {
     let mut raw = String::new();
     req.as_reader()
+        .take(MAX_JSON_BODY_BYTES + 1)
         .read_to_string(&mut raw)
         .map_err(|e| format!("요청 본문 읽기 실패: {e}"))?;
+    if raw.len() as u64 > MAX_JSON_BODY_BYTES {
+        return Err("요청 본문이 너무 큽니다 (최대 64KB).".into());
+    }
     if raw.trim().is_empty() {
         return Ok(json!({}));
     }

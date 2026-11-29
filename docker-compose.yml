@@ -7,18 +7,20 @@ services:
     network_mode: host
     environment:
       - TZ=Asia/Seoul
-      - SHIELD_HOST=192.168.1.10
-      - SHIELD_PORT=5555
+      - SHIELD_HOST=${SHIELD_HOST:-}
+      - SHIELD_PORT=${SHIELD_PORT:-}
       - KODI_HOST=${KODI_HOST:-}
-      - KODI_PORT=${KODI_PORT:-8080}
-      - KODI_USER=${KODI_USER:-kodi}
+      - KODI_PORT=${KODI_PORT:-}
+      - KODI_USER=${KODI_USER:-}
       - KODI_PASSWORD=${KODI_PASSWORD:-}
-      - NEST_HOST=192.168.1.20
-      - NEST_PORT=8009
-      - PC_HOST=192.168.1.30
-      - PC_PORT=8766
+      - NEST_HOST=${NEST_HOST:-}
+      - NEST_PORT=${NEST_PORT:-}
+      - PC_HOST=${PC_HOST:-}
+      - PC_PORT=${PC_PORT:-}
       - PC_MAC=${PC_MAC:-}
+      - PC_TOKEN=${PC_TOKEN:-}
     volumes:
+      # 로컬 config.json이 필요합니다 (없으면 config.example.json을 복사해 생성)
       - ./config.json:/app/config.json
       - ./.atv_certs:/app/.atv_certs
       - ./.adb_keys:/root/.android

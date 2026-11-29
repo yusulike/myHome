@@ -33,6 +33,12 @@ pip install -r requirements.txt
 
 ### 2.1 `docker-compose.yml` 구성
 
+먼저 `config.example.json`을 복사해 `config.json`을 만듭니다. 이 파일은 Git에 추적되지 않으며, Kodi 비밀번호와 PC 토큰이 평문으로 저장되니 커밋하지 마세요.
+
+```bash
+cp config.example.json config.json
+```
+
 ```yaml
 services:
   myhome-remote:
@@ -43,13 +49,18 @@ services:
     network_mode: host
     environment:
       - TZ=Asia/Seoul
-      - SHIELD_HOST=192.168.1.10
-      - SHIELD_PORT=5555
-      - NEST_HOST=192.168.1.20
-      - NEST_PORT=8009
-      - PC_HOST=192.168.1.30
-      - PC_PORT=8766
-      - PC_MAC=AA-BB-CC-DD-EE-FF
+      - SHIELD_HOST=${SHIELD_HOST:-}
+      - SHIELD_PORT=${SHIELD_PORT:-}
+      - KODI_HOST=${KODI_HOST:-}
+      - KODI_PORT=${KODI_PORT:-}
+      - KODI_USER=${KODI_USER:-}
+      - KODI_PASSWORD=${KODI_PASSWORD:-}
+      - NEST_HOST=${NEST_HOST:-}
+      - NEST_PORT=${NEST_PORT:-}
+      - PC_HOST=${PC_HOST:-}
+      - PC_PORT=${PC_PORT:-}
+      - PC_MAC=${PC_MAC:-}
+      - PC_TOKEN=${PC_TOKEN:-}
     volumes:
       - ./config.json:/app/config.json
       - ./.atv_certs:/app/.atv_certs
@@ -63,6 +74,8 @@ services:
 | 환경변수 | 기본값 | 자동 검색 | 설명 |
 |---|---|---|---|
 | `SHIELD_HOST` / `SHIELD_PORT` | `192.168.1.10` / `5555` | 지원 (mDNS) | NVIDIA Shield TV IP 및 ADB 포트 *(웹 UI Shield 탭 탐색 가능)* |
+| `KODI_HOST` / `KODI_PORT` | `""` (Shield IP 폴백) / `8080` | Shield IP 자동 사용 | Kodi HTTP JSON-RPC 주소 및 포트 *(비워두면 `SHIELD_HOST` 사용)* |
+| `KODI_USER` / `KODI_PASSWORD` | `kodi` / `""` | 미지원 | Kodi HTTP 원격 제어 Basic Auth 계정 *(Kodi 설정 → 서비스 → 제어)* |
 | `NEST_HOST` / `NEST_PORT` / `NEST_NAME` | `""` / `8009` / `""` | 지원 (mDNS) | Google Nest Hub 주소 및 이름 *(웹 UI Nest 탭 탐색 가능)* |
 | `PC_HOST` / `PC_PORT` / `PC_MAC` | `""` / `8766` / `""` | 지원 (LAN 스캔 + ARP) | Windows PC IP, 에이전트 포트, WoL MAC 주소 *(웹 UI PC 탭 탐색 가능)* |
 | `PC_TOKEN` | `""` | 미지원 | PC 에이전트 인증 토큰 *(에이전트에서 복사해 웹 UI 또는 환경변수로 등록)* |
@@ -82,7 +95,7 @@ docker logs --tail 30 myhome-remote
 curl -s http://127.0.0.1:8765/api/pc/status
 ```
 
-> **주의**: 컨테이너 볼륨으로 마운트되는 `config.json`, `.atv_certs/`, `.adb_keys/`는 배포 시 덮어쓰지 않도록 유지합니다.
+> **주의**: 컨테이너 볼륨으로 마운트되는 `config.json`, `.atv_certs/`, `.adb_keys/`는 배포 시 덮어쓰지 않도록 유지합니다. `config.json`이 없으면 먼저 `cp config.example.json config.json`으로 생성해 주세요.
 
 ---
 

@@ -15,7 +15,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY server ./server
-COPY config.json ./
+COPY config.example.json ./config.json
 COPY web ./web
 
 EXPOSE 8765
